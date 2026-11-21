@@ -28,6 +28,8 @@ __pycache__/
 *service-account*.json
 
 # Generated packages, logs and editor files
+node_modules/
+outputs/windows/
 outputs/*.apk
 outputs/*.aab
 outputs/*.zip

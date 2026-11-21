@@ -1,6 +1,6 @@
 # Fox 3D Studio 2.9.0
 
-Aplicativo Android para preparar e editar modelos 3D para impressão, com foco na FlashForge AD5X. O projeto reúne o código do APK, a API de fatiamento, a API e fila do Google Apps Script e o worker GPU do Kaggle.
+Fox 3D Studio 2.9.0 oferece versões Android e desktop Windows para preparar e editar modelos 3D para impressão, com foco na FlashForge AD5X. O projeto reúne APK, aplicativo desktop Windows, API de fatiamento, API/fila do Google Apps Script e worker GPU do Kaggle. Consulte [README_WINDOWS.md](README_WINDOWS.md) para compilar e executar a versão desktop.
 
 ## Para que serve
 
@@ -15,12 +15,14 @@ Uma imagem 2D não contém informação sobre as faces ocultas. A reconstrução
 
 ```mermaid
 flowchart LR
-    A[Fox 3D Studio para Android\nWebView + ponte Kotlin] -->|HTTPS: tarefa e status| B[Google Apps Script\nAPI, autenticação e fila]
+    A[Fox 3D Studio Android\nWebView + ponte Kotlin] -->|HTTPS: tarefa e status| B[Google Apps Script\nAPI, autenticação e fila]
+    W[Fox 3D Studio Windows\nElectron + interface compartilhada] -->|HTTPS: tarefa e status| B
     B -->|arquivos e estado durável| C[(Google Drive)]
     B -. inicia sob demanda via API Kaggle .-> D[Kaggle Notebook\nworker Wonder3D + GPU]
     D -->|consulta tarefas / publica resultados| B
     D --> C
     A -->|HTTPS + Bearer: modelo 3MF/STL| E[Backend FastAPI]
+    W -->|HTTPS + Bearer: modelo 3MF/STL| E
     E --> F[OrcaSlicer + perfis FlashForge AD5X]
     F -->|G-code e 3MF fatiado| E
     E --> A
@@ -30,7 +32,8 @@ flowchart LR
 
 | Caminho | Responsabilidade |
 | --- | --- |
-| `app/` | APK Android: interface, edição 3D no WebView, importação/exportação, controles locais e identidade Fox 3D Studio. |
+| `app/` | Interface compartilhada do app e APK Android: edição 3D no WebView, importação/exportação, recursos locais e identidade Fox 3D Studio. |
+| `desktop/` | Aplicativo Windows Electron: diálogos de arquivos, DPAPI, Apps Script/Kaggle, Gemini, LAN AD5X, PDF e runtime OpenSCAD. |
 | `cloud/Code.gs` | Web App Apps Script: autenticação, upload/download por blocos, fila persistida no Drive, status e launcher Kaggle opcional. |
 | `kaggle/worker.py` | Worker GPU: consulta a fila, prepara Wonder3D/Instant-NSR, reconstrói e devolve malhas STL/GLB. |
 | `kaggle/AD5X_Studio_2_9_0_worker.ipynb` | Notebook bootstrap que prepara e executa o worker; `build_notebook.py` o regenera a partir do Python local. |

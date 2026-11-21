@@ -1,8 +1,46 @@
 {
-  "name": "ad5x-studio-2-8-6",
+  "name": "fox-3d-studio",
+  "version": "2.9.0",
+  "description": "Fox 3D Studio para Windows 10/11",
+  "main": "desktop/main.cjs",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "desktop": "electron .",
+    "desktop:dist": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "br.com.fox3dstudio.desktop",
+    "productName": "Fox 3D Studio",
+    "directories": {
+      "output": "outputs/windows"
+    },
+    "files": [
+      "desktop/**/*",
+      "app/src/main/assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "desktop/assets/fox.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "artifactName": "Fox_3D_Studio_${version}_Setup.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "Fox_3D_Studio_${version}_Portable.${ext}"
+    }
   }
 }

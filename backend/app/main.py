@@ -26,7 +26,7 @@ async def require_api_token(request, call_next):
     return await call_next(request)
 
 # Keep CORS outermost so the WebView can read 401/503 JSON from auth failures.
-app.add_middleware(CORSMiddleware, allow_origins=[v.strip() for v in os.getenv('CORS_ORIGINS','https://appassets.androidplatform.net').split(',') if v.strip()], allow_methods=['GET','POST','OPTIONS'], allow_headers=['Authorization','Content-Type'])
+app.add_middleware(CORSMiddleware, allow_origins=[v.strip() for v in os.getenv('CORS_ORIGINS','https://appassets.androidplatform.net,foxapp://app').split(',') if v.strip()], allow_methods=['GET','POST','OPTIONS'], allow_headers=['Authorization','Content-Type'])
 
 @app.get('/health')
 def health():
