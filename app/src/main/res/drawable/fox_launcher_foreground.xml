@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Silhueta geométrica de raposa, mantida na área segura do ícone adaptável. -->
+    <path
+        android:fillColor="#F47B20"
+        android:pathData="M20,20 L45,31 L54,27 L63,31 L88,20 L82,57 C78,73 68,84 54,91 C40,84 30,73 26,57 Z" />
+    <path
+        android:fillColor="#FFF4E8"
+        android:pathData="M28,36 L46,42 L54,37 L62,42 L80,36 L76,57 C72,69 64,77 54,83 C44,77 36,69 32,57 Z" />
+    <path
+        android:fillColor="#202733"
+        android:pathData="M37,48 C40,45 44,45 47,48 L46,52 C43,50 40,50 38,52 Z M61,48 C64,45 68,45 71,48 L70,52 C68,50 65,50 62,52 Z" />
+    <path
+        android:fillColor="#202733"
+        android:pathData="M50,62 Q54,58 58,62 L54,67 Z" />
+</vector>

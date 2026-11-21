@@ -1,0 +1,38 @@
+# Gradle / Android / Kotlin
+.gradle/
+.gradle-*/
+.kotlin/
+.android/
+.android-*/
+.docker-config/
+build/
+**/build/
+local.properties
+*.jks
+*.keystore
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local secrets and environment
+.env
+.env.*
+!.env.example
+*credentials*.json
+*service-account*.json
+
+# Generated packages, logs and editor files
+outputs/*.apk
+outputs/*.aab
+outputs/*.zip
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

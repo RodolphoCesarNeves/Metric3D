@@ -1,0 +1,91 @@
+const META_TIME = /(?:estimated printing time(?:\s*\([^)]*\))?|model printing time|print time)\s*[:=]\s*([^\r\n]+)/i;
+const META_GRAMS = /(?:total\s+)?filament used\s*\[g\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i;
+const META_MM = /(?:total\s+)?filament used\s*\[mm\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i;
+
+export function parseDurationSeconds(value) {
+  if (!value) return null;
+  const s = String(value).trim();
+  const clock = s.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+  if (clock) return Number(clock[1] || 0) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
+  const h = s.match(/(\d+(?:\.\d+)?)\s*h/i);
+  const m = s.match(/(\d+(?:\.\d+)?)\s*m/i);
+  const sec = s.match(/(\d+(?:\.\d+)?)\s*s/i);
+  if (h || m || sec) return Math.round(Number(h?.[1] || 0) * 3600 + Number(m?.[1] || 0) * 60 + Number(sec?.[1] || 0));
+  const raw = Number(s.replace(/[^0-9.]/g, ''));
+  return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : null;
+}
+
+export function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return 'Não informado pelo OrcaSlicer';
+  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = Math.round(seconds % 60);
+  return h ? `${h} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`;
+}
+
+export function parseGcodePreview(text, maxSegments = 120000) {
+  const header = String(text).slice(0, 250000);
+  const timeMatch = header.match(META_TIME);
+  const gramsMatch = header.match(META_GRAMS);
+  const mmMatch = header.match(META_MM);
+  const layers = [[]];
+  let x = 0, y = 0, z = 0, e = 0, tool = 0, absoluteXY = true, absoluteE = true, unit = 1;
+  const toolUsage = {};
+  let totalExtrusionMm = 0;
+  let segmentCount = 0, layerMarkers = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const lines = String(text).split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (/^;\s*LAYER_CHANGE\b/i.test(line)) {
+      layerMarkers++;
+      if (layers[layers.length - 1].length) layers.push([]);
+      continue;
+    }
+    const toolMatch = line.match(/^T(\d+)\b/i); if (toolMatch) { tool = Number(toolMatch[1]); continue; }
+    if (/^G20\b/i.test(line)) { unit = 25.4; continue; }
+    if (/^G21\b/i.test(line)) { unit = 1; continue; }
+    if (/^G90\b/i.test(line)) { absoluteXY = true; continue; }
+    if (/^G91\b/i.test(line)) { absoluteXY = false; continue; }
+    if (/^M82\b/i.test(line)) { absoluteE = true; continue; }
+    if (/^M83\b/i.test(line)) { absoluteE = false; continue; }
+    if (/^G92\b/i.test(line)) {
+      const em = line.match(/(?:^|\s)E(-?[\d.]+)/i); if (em) e = Number(em[1]);
+      continue;
+    }
+    const code = line.split(';', 1)[0].trim();
+    if (!/^G0?\s*[01]\b/i.test(code)) continue;
+    const values = {};
+    for (const m of code.matchAll(/([XYZEF])\s*(-?(?:\d+\.?\d*|\.\d+))/gi)) values[m[1].toUpperCase()] = Number(m[2]);
+    const nx = values.X === undefined ? x : (absoluteXY ? values.X * unit : x + values.X * unit);
+    const ny = values.Y === undefined ? y : (absoluteXY ? values.Y * unit : y + values.Y * unit);
+    if (values.Z !== undefined) {
+      const nz = absoluteXY ? values.Z * unit : z + values.Z * unit;
+      if (!layerMarkers && Math.abs(nz - z) > 0.015 && layers[layers.length - 1].length) layers.push([]);
+      z = nz;
+    }
+    let extruding = false;
+    if (values.E !== undefined) {
+      const nextE = absoluteE ? values.E : e + values.E;
+      extruding = nextE > e + 0.00001;
+      if (extruding) { const delta = absoluteE ? nextE - e : values.E; if (delta > 0) { totalExtrusionMm += delta; toolUsage[tool] = (toolUsage[tool] || 0) + delta; } }
+      e = nextE;
+    }
+    if ((values.X !== undefined || values.Y !== undefined) && (Math.abs(nx - x) > 0.0001 || Math.abs(ny - y) > 0.0001)) {
+      if (segmentCount < maxSegments) {
+        layers[layers.length - 1].push([x, y, nx, ny, extruding ? 1 : 0, z, tool]);
+        segmentCount++;
+      }
+      minX = Math.min(minX, x, nx); maxX = Math.max(maxX, x, nx);
+      minY = Math.min(minY, y, ny); maxY = Math.max(maxY, y, ny);
+    }
+    x = nx; y = ny;
+  }
+  while (layers.length > 1 && !layers[layers.length - 1].length) layers.pop();
+  const markerCount = (String(text).match(/^;\s*LAYER_CHANGE\b/gim) || []).length;
+  return {
+    layers, layerCount: Math.max(layers.length, markerCount || 0), segmentCount,
+    bounds: Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null,
+    printTimeSeconds: timeMatch ? parseDurationSeconds(timeMatch[1]) : null,
+    filamentGrams: gramsMatch ? Number(gramsMatch[1]) : null,
+    filamentMm: mmMatch ? Number(mmMatch[1]) : null,
+    truncated: segmentCount >= maxSegments, toolUsage, totalExtrusionMm,
+  };
+}

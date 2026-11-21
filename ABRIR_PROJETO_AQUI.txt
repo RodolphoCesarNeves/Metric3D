@@ -1,0 +1,22 @@
+AD5X STUDIO 2.9.0 - PROJETO ANDROID CORRIGIDO
+
+IMPORTANTE: esta pasta (a que contém settings.gradle.kts) é a raiz do projeto.
+
+ANDROID STUDIO:
+1. Extraia o ZIP inteiro.
+2. No Android Studio, escolha File > Open.
+3. Selecione diretamente esta pasta AD5XStudio_2_9_0_PROJETO_CORRIGIDO.
+4. NÃO abra a pasta app e NÃO procure uma subpasta ad5x289/ad5x27work.
+5. Aguarde o Gradle Sync.
+
+Arquivos que devem aparecer nesta mesma pasta:
+- settings.gradle.kts
+- build.gradle.kts
+- gradlew
+- gradle/wrapper/gradle-wrapper.jar
+- gradle/wrapper/gradle-wrapper.properties
+- app/build.gradle.kts
+
+Se o Android Studio pedir para atualizar Gradle/AGP, não atualize ainda; envie uma captura da mensagem.
+
+NOTA: o ZIP contém o código-fonte. Não contém APK. A compilação requer Android SDK 35, JDK 17 e acesso às dependências Maven/Gradle.

@@ -1,0 +1,8 @@
+Para habilitar a conversão automática de SCAD para STL, coloque nesta pasta o runtime oficial OpenSCAD WebAssembly:
+- openscad.js (módulo ES)
+- openscad.wasm
+
+A implementação usa a API do OpenSCAD WASM: factory({noInitialRun:true}), FS.writeFile(), callMain() e FS.readFile().
+Baixe o pacote WEB oficial na seção WebAssembly de https://openscad.org/downloads.html ou use https://github.com/openscad/openscad-wasm.
+Mantenha quaisquer arquivos auxiliares fornecidos pelo pacote junto desses arquivos.
+O runtime binário não foi incluído neste ZIP.
