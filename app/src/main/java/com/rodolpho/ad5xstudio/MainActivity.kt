@@ -9,6 +9,7 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 import javax.net.ssl.HttpsURLConnection
 import android.content.Intent
 import android.net.Uri
@@ -37,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private val io = Executors.newCachedThreadPool()
     private val pickModel = 41
+    private val pickNewModel = 46
     private val pickGcode = 42
     private val pickPhoto = 43
     private val pickOnnxEncoder = 44
@@ -94,7 +96,10 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        // O botão principal adiciona arquivos ao projeto em andamento.
         @JavascriptInterface fun chooseModel() { runOnUiThread { pick(pickModel, "*/*") } }
+        // Abrir como novo projeto conserva o comportamento antigo de substituir a cena.
+        @JavascriptInterface fun chooseNewProject() { runOnUiThread { pick(pickNewModel, "*/*") } }
         @JavascriptInterface fun chooseGcode() { runOnUiThread { pick(pickGcode, "application/octet-stream") } }
         @JavascriptInterface fun choosePhoto() { runOnUiThread { pick(pickPhoto, "image/*") } }
         @JavascriptInterface fun chooseLocalOnnx(role: String) {
@@ -102,9 +107,14 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun saveGeminiApiKey(key: String) {
-            try { storeSecureKey("gemini_key", "AD5X_GEMINI_AES", key.trim()); toast("Chave Gemini salva com criptografia no aparelho.") }
+            try {
+                storeSecureKey("gemini_key", "AD5X_GEMINI_AES", key.trim())
+                runOnUiThread { web.evaluateJavascript("window.onGeminiApiKeySaved()", null) }
+                toast("Chave Gemini salva com criptografia no aparelho.")
+            }
             catch (e: Exception) { toast("Não foi possível salvar a chave Gemini: ${e.message}") }
         }
+        @JavascriptInterface fun getGeminiApiKey(): String = try { readSecureKey("gemini_key", "AD5X_GEMINI_AES") ?: "" } catch (_: Exception) { "" }
         @JavascriptInterface fun saveSlicerApiToken(token: String) {
             try {
                 require(token.trim().length >= 32) { "A chave do backend deve ter pelo menos 32 caracteres." }
@@ -138,6 +148,9 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun getWonder3dEndpoint(): String {
             return try { JSONObject(readSecureKey("wonder3d_config", "AD5X_WONDER3D_AES") ?: "{}").optString("url") } catch (_: Exception) { "" }
+        }
+        @JavascriptInterface fun getWonder3dConfig(): String {
+            return try { readSecureKey("wonder3d_config", "AD5X_WONDER3D_AES") ?: "{}" } catch (_: Exception) { "{}" }
         }
         @JavascriptInterface fun submitWonder3dJob(name: String, mime: String, b64: String, description: String, format: String) {
             io.execute {
@@ -516,21 +529,109 @@ Não identifique pessoas reais. Não infira atributos sensíveis. Seja fiel apen
             }
             return
         }
+        if (requestCode == pickModel || requestCode == pickNewModel) {
+            val extension = name.substringAfterLast('.', "").lowercase()
+            if (extension !in listOf("stl", "obj", "3mf", "scad")) {
+                toast("Formato não reconhecido. Escolha STL, OBJ, 3MF ou SCAD.")
+                return
+            }
+            val importMode = if (requestCode == pickModel) "add" else "replace"
+            io.execute {
+                try {
+                    val bytes = readModelWithinLimits(uri, extension)
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    val js = "window.loadModelFile(${JSONObject.quote(name)},${JSONObject.quote(b64)},${JSONObject.quote(importMode)})"
+                    runOnUiThread { web.evaluateJavascript(js, null) }
+                } catch (e: Exception) {
+                    val message = e.message ?: "Falha ao ler o modelo."
+                    runOnUiThread {
+                        web.evaluateJavascript("window.onModelImportError(${JSONObject.quote(message)})", null)
+                        toast(message.take(180))
+                    }
+                }
+            }
+            return
+        }
         val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: run { toast("Não foi possível ler o arquivo selecionado."); return }
         if (bytes.isEmpty()) { toast("O arquivo selecionado está vazio."); return }
-        if (requestCode == pickModel && name.substringAfterLast('.', "").lowercase() !in listOf("stl","obj","3mf","scad")) {
-            toast("Formato não reconhecido: ${'$'}name. Escolha STL, OBJ, 3MF ou SCAD.")
-            return
-        }
         if (requestCode == pickPhoto && name.substringAfterLast('.', "").lowercase() !in listOf("jpg","jpeg","png","webp")) {
             toast("Formato de imagem não suportado. Converta HEIC/HEIF para JPG ou PNG e tente novamente.")
             return
         }
         val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
         val mime = when (name.substringAfterLast('.', "").lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; else -> "image/jpeg" }
-        val js = when (requestCode) { pickGcode -> "window.loadGcodeFile(${JSONObject.quote(name)},${JSONObject.quote(b64)})"; pickPhoto -> "window.loadPhotoFile(${JSONObject.quote(name)},${JSONObject.quote(b64)},${JSONObject.quote(mime)})"; else -> "window.loadModelFile(${JSONObject.quote(name)},${JSONObject.quote(b64)})" }
+        val js = when (requestCode) { pickGcode -> "window.loadGcodeFile(${JSONObject.quote(name)},${JSONObject.quote(b64)})"; pickPhoto -> "window.loadPhotoFile(${JSONObject.quote(name)},${JSONObject.quote(b64)},${JSONObject.quote(mime)})"; else -> "window.loadModelFile(${JSONObject.quote(name)},${JSONObject.quote(b64)},\"replace\")" }
         web.evaluateJavascript(js, null)
+    }
+
+    /**
+     * Bound memory before crossing the Android/WebView bridge. A 3MF is a ZIP package;
+     * compressed size alone is insufficient, so inspect its central directory on disk
+     * before allowing the WebView to allocate XML/mesh buffers.
+     */
+    private fun readModelWithinLimits(uri: Uri, extension: String): ByteArray {
+        val maxCompressed = if (extension == "3mf") 16L * 1024 * 1024 else 32L * 1024 * 1024
+        val reportedSize = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        if (reportedSize > maxCompressed) throw IllegalArgumentException(
+            if (extension == "3mf") "Este 3MF tem ${(reportedSize / 1048576)} MB compactados. O limite seguro para abrir no celular é 16 MB; use uma cópia simplificada ou exporte as peças separadamente."
+            else "O arquivo tem ${(reportedSize / 1048576)} MB. O limite seguro para importar no celular é 32 MB."
+        )
+
+        if (extension != "3mf") {
+            val output = ByteArrayOutputStream()
+            contentResolver.openInputStream(uri)?.use { input ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > maxCompressed) throw IllegalArgumentException("O arquivo excede o limite seguro de 32 MB para importação no celular.")
+                    output.write(buffer, 0, count)
+                }
+            } ?: throw IllegalArgumentException("Não foi possível ler o arquivo selecionado.")
+            return output.toByteArray()
+        }
+
+        val temp = File.createTempFile("fox3mf_", ".3mf", cacheDir)
+        try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                temp.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > maxCompressed) throw IllegalArgumentException("Este 3MF excede o limite seguro de 16 MB compactados para abrir no celular.")
+                        output.write(buffer, 0, count)
+                    }
+                }
+            } ?: throw IllegalArgumentException("Não foi possível ler o arquivo 3MF selecionado.")
+
+            ZipFile(temp).use { zip ->
+                val entries = zip.entries()
+                var expandedTotal = 0L
+                var entryCount = 0
+                var hasModel = false
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    entryCount++
+                    if (entryCount > 2000) throw IllegalArgumentException("O pacote 3MF tem itens demais para importar com segurança no celular.")
+                    if (entry.name == "3D/3dmodel.model") hasModel = true
+                    if (entry.size < 0) throw IllegalArgumentException("Não foi possível verificar o tamanho descompactado deste 3MF.")
+                    expandedTotal += entry.size
+                    if (expandedTotal > 48L * 1024 * 1024) throw IllegalArgumentException(
+                        "Este 3MF precisa descompactar mais de 48 MB e excede a memória segura do visualizador Android. O arquivo original não foi alterado; exporte uma versão simplificada ou divida o projeto em partes menores."
+                    )
+                }
+                if (!hasModel) throw IllegalArgumentException("O pacote não contém 3D/3dmodel.model e não é um 3MF válido para o Fox 3D Studio.")
+            }
+            return temp.readBytes()
+        } finally {
+            temp.delete()
+        }
     }
 
     private fun queryName(uri: Uri): String? {

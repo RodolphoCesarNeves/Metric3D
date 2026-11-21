@@ -103,6 +103,43 @@ test('importação preserva a disposição original até o usuário solicitar or
   assert.doesNotMatch(html, /updateObjectPicker\(\);window\.centerModel\(\);/);
 });
 
+test('botão atual adiciona modelos sem substituir a cena e existe ação separada para novo projeto', () => {
+  const kotlin = readFileSync(new URL('../app/src/main/java/com/rodolpho/ad5xstudio/MainActivity.kt', import.meta.url), 'utf8');
+  assert.match(html, /Adicionar STL \/ OBJ \/ 3MF \/ SCAD à mesa/);
+  assert.match(html, /Android\.chooseNewProject\(\)/);
+  assert.match(html, /loadModelFile=function\(name,b64,mode='add'\)/);
+  assert.match(html, /window\.__ad5xHandleModel\(p\.name,p\.b64,p\.mode\|\|'add'\)/);
+  assert.match(kotlin, /fun chooseNewProject\(\)/);
+  assert.match(kotlin, /val importMode = if \(requestCode == pickModel\) "add" else "replace"/);
+  assert.match(html, /foxModelSlots/);
+  assert.match(html, /arrangeImportedModels\(\)/);
+});
+
+test('3MF pesado é barrado antes da conversão para Base64 e protege a memória do WebView', () => {
+  const kotlin = readFileSync(new URL('../app/src/main/java/com/rodolpho/ad5xstudio/MainActivity.kt', import.meta.url), 'utf8');
+  assert.match(kotlin, /private fun readModelWithinLimits\(uri: Uri, extension: String\)/);
+  assert.match(kotlin, /if \(extension == "3mf"\) 16L \* 1024 \* 1024/);
+  assert.match(kotlin, /ZipFile\(temp\)/);
+  assert.match(kotlin, /expandedTotal > 48L \* 1024 \* 1024/);
+  assert.match(kotlin, /window\.onModelImportError/);
+  assert.match(html, /Importação cancelada para proteger o celular/);
+});
+
+test('URLs e chaves salvas voltam preenchidas em campos mascarados e editáveis', () => {
+  const kotlin = readFileSync(new URL('../app/src/main/java/com/rodolpho/ad5xstudio/MainActivity.kt', import.meta.url), 'utf8');
+  assert.match(html, /Android\.getWonder3dConfig\(\)/);
+  assert.match(html, /Android\.getGeminiApiKey\(\)/);
+  assert.match(html, /Android\.getSlicerApiToken\(\)/);
+  assert.match(html, /window\.restoreSavedServiceConfig\(\)/);
+  assert.match(html, /id="wonder3dSecret" type="password"/);
+  assert.match(html, /id="geminiApiKey" type="password"/);
+  assert.match(html, /id="backendApiToken" type="password"/);
+  assert.match(html, /toggleSecretField/);
+  assert.match(kotlin, /fun getWonder3dConfig\(\)/);
+  assert.match(kotlin, /fun getGeminiApiKey\(\)/);
+  assert.match(kotlin, /AndroidKeyStore/);
+});
+
 test('resultado de upload explica como localizar o arquivo na tela da AD5X', () => {
   assert.match(html, /memória da AD5X/);
   assert.match(html, /ícone de arquivos\/memória/);
