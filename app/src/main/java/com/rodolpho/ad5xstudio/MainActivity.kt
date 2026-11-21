@@ -19,6 +19,7 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.widget.Toast
 import org.json.JSONObject
+import org.json.JSONArray
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import java.io.ByteArrayOutputStream
@@ -36,6 +37,7 @@ import android.security.keystore.KeyProperties
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var bridge: Bridge
     private val io = Executors.newCachedThreadPool()
     private val pickModel = 41
     private val pickNewModel = 46
@@ -90,7 +92,8 @@ class MainActivity : Activity() {
                 return assetLoader.shouldInterceptRequest(request.url)
             }
         }
-        web.addJavascriptInterface(Bridge(), "Android")
+        bridge = Bridge()
+        web.addJavascriptInterface(bridge, "Android")
         setContentView(web)
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
@@ -184,6 +187,75 @@ class MainActivity : Activity() {
                 }
             }
         }
+        fun submitLarge3mf(uri: Uri, name: String, importMode: String) {
+            io.execute {
+                var uploadId: String? = null
+                var enqueued = false
+                var activeConfig: JSONObject? = null
+                try {
+                    val config = wonder3dConfig()
+                    activeConfig = config
+                    val size = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                    require(size in 1..(256L * 1024 * 1024)) {
+                        "Para processar na nuvem, o 3MF precisa ter tamanho verificável e até 256 MB."
+                    }
+                    val total = ((size + 1024 * 1024 - 1) / (1024 * 1024)).toInt()
+                    require(total in 1..256) { "O arquivo excede 256 blocos de envio." }
+                    val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "modelo.3mf" }
+                    val start = callWonder3d(config, "start", JSONObject().put("name", safeName)
+                        .put("folder", "temporarios").put("totalChunks", total)
+                        .put("mimeType", "application/vnd.ms-package.3dmanufacturing-3dmodel+zip"))
+                    uploadId = start.getString("uploadId")
+                    val chunkIds = JSONArray()
+                    contentResolver.openInputStream(uri)?.buffered()?.use { input ->
+                        var sent = 0L
+                        for (index in 0 until total) {
+                            val expected = minOf(1024 * 1024L, size - sent).toInt()
+                            val chunk = ByteArray(expected)
+                            var offset = 0
+                            while (offset < expected) {
+                                val count = input.read(chunk, offset, expected - offset)
+                                if (count < 0) break
+                                offset += count
+                            }
+                            require(offset == expected) { "O arquivo mudou durante o envio do bloco ${index + 1}." }
+                            val part = if (offset == chunk.size) chunk else chunk.copyOf(offset)
+                            val saved = callWonder3dRetry(config, "chunk", JSONObject()
+                                .put("uploadId", uploadId).put("index", index)
+                                .put("data", Base64.encodeToString(part, Base64.NO_WRAP)))
+                            chunkIds.put(saved.getString("id"))
+                            sent += part.size
+                            if (index % 4 == 0 || index == total - 1) {
+                                val progress = "window.onLarge3mfUploadProgress(${index + 1},$total)"
+                                runOnUiThread { web.evaluateJavascript(progress, null) }
+                            }
+                        }
+                        require(sent == size && input.read() == -1) { "O arquivo mudou ou excedeu o tamanho informado durante o envio." }
+                    } ?: throw Exception("Não foi possível ler o 3MF selecionado.")
+                    val queued = callWonder3d(config, "enqueue3mf", JSONObject()
+                        .put("uploadId", uploadId).put("chunkFileIds", chunkIds)
+                        .put("totalBytes", size).put("importMode", if (importMode == "add") "add" else "replace"))
+                    enqueued = true
+                    runOnUiThread { web.evaluateJavascript(
+                        "window.onLarge3mfJobQueued(${JSONObject.quote(queued.toString())},${JSONObject.quote(importMode)})", null
+                    ) }
+                } catch (e: Exception) {
+                    if (!enqueued && uploadId != null && activeConfig != null) {
+                        try { callWonder3d(activeConfig!!, "cancel", JSONObject().put("uploadId", uploadId)) } catch (_: Exception) { }
+                    }
+                    val message = e.message ?: "Falha ao enviar o 3MF para conversão na nuvem."
+                    runOnUiThread { web.evaluateJavascript("window.onLarge3mfError(${JSONObject.quote(message)})", null) }
+                }
+            }
+        }
+        private fun callWonder3dRetry(config: JSONObject, action: String, extra: JSONObject): JSONObject {
+            var last: Exception? = null
+            for (attempt in 0..2) {
+                try { return callWonder3d(config, action, extra) }
+                catch (e: Exception) { last = e; if (attempt < 2) Thread.sleep(700L * (attempt + 1)) }
+            }
+            throw last ?: Exception("Falha temporária no envio ao Apps Script.")
+        }
         @JavascriptInterface fun getWonder3dJobStatus(jobId: String) {
             io.execute {
                 try {
@@ -215,7 +287,8 @@ class MainActivity : Activity() {
                     val file = callWonder3d(config, "download", JSONObject().put("fileId", status.getString("outputFileId")))
                     val name = status.optString("outputName", "wonder3d_result.stl")
                     val data = file.getString("data")
-                    runOnUiThread { web.evaluateJavascript("window.onWonder3dResult(${JSONObject.quote(name)},${JSONObject.quote(data)})", null) }
+                    val mode = status.optString("importMode", "replace")
+                    runOnUiThread { web.evaluateJavascript("window.onWonder3dResult(${JSONObject.quote(name)},${JSONObject.quote(data)},${JSONObject.quote(mode)})", null) }
                 } catch (e: Exception) {
                     runOnUiThread { web.evaluateJavascript("window.onWonder3dError(${JSONObject.quote(e.message ?: "Falha ao baixar resultado")})", null) }
                 }
@@ -538,7 +611,22 @@ Não identifique pessoas reais. Não infira atributos sensíveis. Seja fiel apen
             val importMode = if (requestCode == pickModel) "add" else "replace"
             io.execute {
                 try {
-                    val bytes = readModelWithinLimits(uri, extension)
+                    if (extension == "3mf") {
+                        val compressed = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                        if (compressed > 16L * 1024 * 1024) {
+                            bridge.submitLarge3mf(uri, name, importMode)
+                            return@execute
+                        }
+                    }
+                    val bytes = try { readModelWithinLimits(uri, extension) }
+                    catch (e: Exception) {
+                        val detail = e.message.orEmpty()
+                        if (extension == "3mf" && (detail.contains("excede o limite seguro") || detail.contains("precisa descompactar"))) {
+                            bridge.submitLarge3mf(uri, name, importMode)
+                            return@execute
+                        }
+                        throw e
+                    }
                     val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                     val js = "window.loadModelFile(${JSONObject.quote(name)},${JSONObject.quote(b64)},${JSONObject.quote(importMode)})"
                     runOnUiThread { web.evaluateJavascript(js, null) }

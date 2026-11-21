@@ -115,14 +115,18 @@ test('botão atual adiciona modelos sem substituir a cena e existe ação separa
   assert.match(html, /arrangeImportedModels\(\)/);
 });
 
-test('3MF pesado é barrado antes da conversão para Base64 e protege a memória do WebView', () => {
+test('3MF pesado é enviado em blocos ao worker em vez de descompactar no celular', () => {
   const kotlin = readFileSync(new URL('../app/src/main/java/com/rodolpho/ad5xstudio/MainActivity.kt', import.meta.url), 'utf8');
   assert.match(kotlin, /private fun readModelWithinLimits\(uri: Uri, extension: String\)/);
   assert.match(kotlin, /if \(extension == "3mf"\) 16L \* 1024 \* 1024/);
   assert.match(kotlin, /ZipFile\(temp\)/);
   assert.match(kotlin, /expandedTotal > 48L \* 1024 \* 1024/);
-  assert.match(kotlin, /window\.onModelImportError/);
-  assert.match(html, /Importação cancelada para proteger o celular/);
+  assert.match(kotlin, /fun submitLarge3mf\(uri: Uri, name: String, importMode: String\)/);
+  assert.match(kotlin, /callWonder3d\(config, "enqueue3mf"/);
+  assert.match(kotlin, /bridge\.submitLarge3mf\(uri, name, importMode\)/);
+  assert.match(html, /onLarge3mfUploadProgress/);
+  assert.match(html, /onLarge3mfJobQueued/);
+  assert.match(html, /STL simplificado para abrir no celular/);
 });
 
 test('URLs e chaves salvas voltam preenchidas em campos mascarados e editáveis', () => {

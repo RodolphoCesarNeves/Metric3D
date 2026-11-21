@@ -32,7 +32,8 @@ subprocess.check_call([
 ])
 packages = [
     "numpy==1.24.4", "scipy==1.15.3", "matplotlib==3.10.9", "omegaconf==2.4.0",
-    "pytorch-lightning==1.9.5", "torchmetrics==0.11.4", "einops==0.8.2", "trimesh==3.9.8",
+    "pytorch-lightning==1.9.5", "torchmetrics==0.11.4", "einops==0.8.2", "trimesh==5.2.1",
+    "lxml", "networkx", "fast-simplification==0.2.0",
     "opencv-python-headless==4.8.1.78", "Pillow==12.3.0", "PyYAML==6.0.3", "packaging==26.3",
     "tqdm==4.70.1", "safetensors==0.8.0", "huggingface_hub==0.16.4", "diffusers==0.19.3",
     "transformers==4.30.2", "accelerate==0.20.3", "scikit-image==0.22.0", "PyMCubes==0.1.6",
@@ -110,7 +111,7 @@ print("Wonder3D e Instant-NSR preparados em", REPO)
 verify = r'''import os, subprocess
 os.environ["MPLBACKEND"] = "Agg"
 PY = "/kaggle/working/ad5x-env/bin/python"
-check = r"""import torch, torchvision, diffusers, nerfacc, trimesh, rembg
+check = r"""import torch, torchvision, diffusers, nerfacc, trimesh, rembg, fast_simplification, lxml, networkx
 print('Python stack:', torch.__version__, torchvision.__version__, diffusers.__version__)
 print('CUDA:', torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'OFF')
 print('NerfAcc:', nerfacc.__version__)

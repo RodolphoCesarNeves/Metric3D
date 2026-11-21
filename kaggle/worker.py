@@ -78,6 +78,22 @@ class DriveQueue:
         target.write_bytes(raw)
         return data
 
+    def download_chunks(self, file_ids: list[str], target: Path, expected_size: int):
+        if not file_ids or len(file_ids) > 256:
+            raise RuntimeError("A tarefa 3MF deve conter entre 1 e 256 blocos.")
+        written = 0
+        with target.open("wb") as output:
+            for index, file_id in enumerate(file_ids, 1):
+                data = self.call("download", fileId=file_id)
+                raw = base64.b64decode(data["data"], validate=True)
+                if not raw or len(raw) > CHUNK_SIZE:
+                    raise RuntimeError(f"Bloco 3MF {index} vazio ou maior que 1 MB.")
+                output.write(raw)
+                written += len(raw)
+        if written != expected_size or target.stat().st_size != expected_size:
+            raise RuntimeError("Os blocos baixados não correspondem ao tamanho do 3MF.")
+        return target
+
     def upload(self, source: Path, folder: str):
         size = source.stat().st_size
         if size <= 0 or size > MAX_RESULT_BYTES:
@@ -185,13 +201,76 @@ def reconstruct(root: Path, image_path: Path, work: Path, job: dict) -> Path:
     return out
 
 
+def convert_large_3mf(queue: DriveQueue, job: dict, work: Path) -> Path:
+    """Fetch a large Bambu/Orca 3MF in Drive chunks and make a phone-sized STL.
+
+    The source stays on the remote worker: the Android WebView never expands the
+    hundreds of MB of XML. A bounded triangle budget keeps the returned STL below
+    the Apps Script transfer limit and mobile memory ceiling.
+    """
+    import trimesh
+    import fast_simplification
+
+    name = Path(str(job.get("inputName") or "model.3mf")).name
+    if not name.lower().endswith(".3mf"):
+        raise RuntimeError("A conversão remota aceita apenas arquivos 3MF.")
+    source = work / name
+    queue.download_chunks(job.get("inputChunkFileIds") or [], source, int(job.get("inputSize") or 0))
+    if source.stat().st_size > 256 * 1024 * 1024:
+        raise RuntimeError("O 3MF excede o limite de 256 MB para conversão remota.")
+
+    scene = trimesh.load_scene(source, process=False)
+    if not isinstance(scene, trimesh.Scene) or not scene.geometry:
+        raise RuntimeError("O 3MF não contém geometria compatível.")
+    instances = []
+    for node in scene.graph.nodes_geometry:
+        transform, geometry_name = scene.graph[node]
+        mesh = scene.geometry[geometry_name].copy()
+        mesh.apply_transform(transform)
+        if len(mesh.faces):
+            instances.append(mesh)
+    if not instances:
+        raise RuntimeError("O 3MF não possui peças trianguladas para converter.")
+
+    total_faces = sum(len(mesh.faces) for mesh in instances)
+    target_total = min(220_000, total_faces)
+    output_meshes = []
+    for mesh in instances:
+        face_count = len(mesh.faces)
+        target = min(face_count, max(4, round(target_total * face_count / total_faces)))
+        if target < face_count:
+            vertices, faces = fast_simplification.simplify(
+                mesh.vertices, mesh.faces, target_count=target, agg=6.0
+            )
+            mesh = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
+        output_meshes.append(mesh)
+
+    merged = trimesh.util.concatenate(output_meshes)
+    if not len(merged.faces):
+        raise RuntimeError("A simplificação não produziu triângulos válidos.")
+    out = work / (Path(name).stem[:70] + "_Fox3D_simplificado.stl")
+    merged.export(out, file_type="stl")
+    if out.stat().st_size > MAX_RESULT_BYTES:
+        raise RuntimeError(
+            "O STL ainda excedeu 12 MB após simplificar. O modelo precisa de uma redução mais agressiva."
+        )
+    print(
+        f"3MF convertido: {total_faces} triângulos originais, "
+        f"{len(merged.faces)} no STL ({out.stat().st_size} bytes)."
+    )
+    return out
+
+
 def process_job(queue: DriveQueue, root: Path, job: dict):
     job_id = job["id"]
     work = Path(tempfile.mkdtemp(prefix=f"ad5x_{job_id[:8]}_"))
     try:
-        input_path = work / Path(job.get("inputName") or "reference.png").name
-        queue.download(job["inputFileId"], input_path)
-        output = reconstruct(root, input_path, work, job)
+        if job.get("type") == "convert3mf":
+            output = convert_large_3mf(queue, job, work)
+        else:
+            input_path = work / Path(job.get("inputName") or "reference.png").name
+            queue.download(job["inputFileId"], input_path)
+            output = reconstruct(root, input_path, work, job)
         result = queue.upload(output, "exports")
         return queue.call("complete3d", jobId=job_id, outputFileId=result["id"])
     except Exception as exc:

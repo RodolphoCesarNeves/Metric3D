@@ -5,6 +5,7 @@
 ## Ações da fila
 
 - `enqueue3d`: registra um arquivo de imagem já enviado para a pasta `projeto`.
+- `enqueue3mf`: registra um 3MF grande a partir dos IDs dos blocos já enviados; o Apps Script não junta o pacote na memória.
 - `claim3d`: reserva a próxima tarefa em uma execução protegida por `LockService`.
 - `workerHeartbeat`: grava o último sinal de vida, a GPU e se o worker está ocioso ou processando uma tarefa.
 - `workerStatus`: informa ao app se o heartbeat foi recebido nos últimos 90 segundos e o estado reportado pelo worker.
@@ -12,6 +13,12 @@
 - `jobStatus`: devolve estado e metadados do resultado.
 - `complete3d`: confirma o arquivo resultante da pasta `exports`.
 - `fail3d`: registra a falha e permite até três tentativas.
+
+## Importação de 3MF grande
+
+O Android envia blocos de 1 MiB para `temporarios`; o 3MF fica lá enquanto o worker baixa e converte. O worker Kaggle remonta o ZIP no disco, resolve os componentes Production do Bambu/Orca, simplifica a malha para um orçamento de até 220 mil triângulos e retorna um STL de até 12 MiB. Concluir ou falhar definitivamente a tarefa remove os blocos temporários. A simplificação reduz detalhes para caber na memória do celular; o arquivo original no aparelho não é modificado.
+
+O Apps Script local precisa ser republicado para reconhecer `enqueue3mf`. O app exige a URL `/exec` e o `AD5X_APP_SECRET` já configurados no Android; o worker exige o notebook atualizado e os Secrets Kaggle. Uma chave privada não é embutida no APK ou no Git.
 
 ## Chave do Android
 

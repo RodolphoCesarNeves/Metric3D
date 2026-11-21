@@ -213,6 +213,10 @@ function doPost(e) {
         result = enqueue3dJob(body);
         break;
 
+      case "enqueue3mf":
+        result = enqueue3mfJob(body);
+        break;
+
       case "claim3d":
         result = claim3dJob(body);
         break;
@@ -317,6 +321,53 @@ function enqueue3dJob(body) {
   const workerStatus = getWorkerStatus_();
   const launch = workerStatus.online ? { started: false, reason: "worker_online" } : tryLaunchKaggleWorker_();
   return { ok: true, jobId: id, status: job.status, inputFileId: image.getId(), workerLaunch: launch };
+}
+
+// Large 3MFs stay as Drive chunks and are assembled only in the Kaggle worker.
+// Apps Script never builds a 100+ MB byte array in a six-minute execution.
+function enqueue3mfJob(body) {
+  const uploadId = String(body.uploadId || "");
+  if (!/^[a-f0-9-]{36}$/i.test(uploadId)) throw new Error("ID do upload 3MF inválido.");
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty("UPLOAD_" + uploadId);
+  if (!raw) throw new Error("Upload 3MF não encontrado ou expirado.");
+  const upload = JSON.parse(raw);
+  const chunkIds = Array.isArray(body.chunkFileIds) ? body.chunkFileIds.map(String) : [];
+  if (!/\.3mf$/i.test(upload.name) || chunkIds.length !== upload.totalChunks || !chunkIds.length) {
+    throw new Error("O envio 3MF está incompleto.");
+  }
+  const declaredSize = Number(body.totalBytes || 0);
+  if (!Number.isSafeInteger(declaredSize) || declaredSize < 1 || declaredSize > 256 * 1024 * 1024) {
+    throw new Error("O 3MF deve ter até 256 MB.");
+  }
+  const tempFolderId = getFolder("temporarios").getId();
+  let actualSize = 0;
+  chunkIds.forEach(function(fileId, index) {
+    const file = DriveApp.getFileById(fileId);
+    const parents = file.getParents();
+    let inTempFolder = false;
+    while (parents.hasNext()) if (parents.next().getId() === tempFolderId) inTempFolder = true;
+    if (!inTempFolder || file.getName() !== uploadId + "_" + index + ".part") {
+      throw new Error("Bloco 3MF inválido ou fora da pasta temporária.");
+    }
+    const size = file.getSize();
+    if (size < 1 || size > AD5X290_CHUNK_SIZE) throw new Error("Tamanho de bloco inválido.");
+    actualSize += size;
+  });
+  if (actualSize !== declaredSize) throw new Error("Os blocos recebidos não correspondem ao tamanho do arquivo.");
+
+  const id = Utilities.getUuid();
+  const job = {
+    id: id, type: "convert3mf", status: "queued", uploadId: uploadId, inputName: String(upload.name).slice(0, 120),
+    inputChunkFileIds: chunkIds, inputSize: actualSize,
+    importMode: body.importMode === "add" ? "add" : "replace",
+    outputFormat: "stl", created: new Date().toISOString(), updated: new Date().toISOString(),
+    attempts: 0, maxAttempts: 3
+  };
+  getFolder("jobs").createFile("job_" + id + ".json", JSON.stringify(job), MimeType.PLAIN_TEXT);
+  const workerStatus = getWorkerStatus_();
+  const launch = workerStatus.online ? { started: false, reason: "worker_online" } : tryLaunchKaggleWorker_();
+  return { ok: true, jobId: id, status: job.status, workerLaunch: launch };
 }
 
 // Starts a Kaggle notebook execution when the queue receives work and no fresh
@@ -545,10 +596,12 @@ function get3dJobStatus(body) {
   return {
     ok: true,
     jobId: job.id,
+    type: job.type || "wonder3d",
     status: job.status,
     outputFileId: job.outputFileId || null,
     outputName: job.outputName || null,
     outputFormat: job.outputFormat || null,
+    importMode: job.importMode || "replace",
     error: job.error || null,
     updated: job.updated
   };
@@ -572,6 +625,7 @@ function complete3dJob(body) {
     job.updated = job.completed;
     job.leaseUntil = null;
     write3dJob_(result.file, job);
+    discard3mfUpload_(job);
     return { ok: true, jobId: job.id, status: job.status, outputFileId: job.outputFileId };
   } finally {
     lock.releaseLock();
@@ -592,10 +646,20 @@ function fail3dJob(body) {
     job.leaseUntil = null;
     job.updated = new Date().toISOString();
     write3dJob_(result.file, job);
+    if (job.status === "failed") discard3mfUpload_(job);
     return { ok: true, jobId: job.id, status: job.status };
   } finally {
     lock.releaseLock();
   }
+}
+
+function discard3mfUpload_(job) {
+  if (!job || job.type !== "convert3mf") return;
+  (job.inputChunkFileIds || []).forEach(function(id) {
+    try { DriveApp.getFileById(id).setTrashed(true); } catch (_) {}
+  });
+  // Chunk file names carry the upload id; remove only its own upload state.
+  if (job.uploadId) PropertiesService.getScriptProperties().deleteProperty("UPLOAD_" + job.uploadId);
 }
 
 

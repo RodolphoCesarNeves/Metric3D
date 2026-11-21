@@ -9,7 +9,7 @@ const worker = readFileSync(new URL('../kaggle/worker.py', import.meta.url), 'ut
 const notebook = readFileSync(new URL('../kaggle/AD5X_Studio_2_9_0_worker.ipynb', import.meta.url), 'utf8');
 
 test('Apps Script persiste tarefas no Drive e disponibiliza estados para o worker', () => {
-  for (const action of ['enqueue3d', 'claim3d', 'workerHeartbeat', 'workerStatus', 'jobStatus', 'complete3d', 'fail3d']) {
+  for (const action of ['enqueue3d', 'enqueue3mf', 'claim3d', 'workerHeartbeat', 'workerStatus', 'jobStatus', 'complete3d', 'fail3d']) {
     assert.match(script, new RegExp(`case "${action}"`));
   }
   assert.match(script, /getFolder\("jobs"\)\.createFile\("job_"/);
@@ -18,6 +18,9 @@ test('Apps Script persiste tarefas no Drive e disponibiliza estados para o worke
   assert.match(script, /function renew3dJobLease_/);
   assert.match(script, /function hasQueued3dJobs_/);
   assert.match(script, /AD5X_APP_SECRET/);
+  assert.match(script, /function enqueue3mfJob\(body\)/);
+  assert.match(script, /inputChunkFileIds/);
+  assert.match(script, /function discard3mfUpload_\(job\)/);
   assert.match(script, /ageSeconds <= 90/);
 });
 
@@ -31,6 +34,12 @@ test('Kaggle worker baixa da fila, reconstrói a malha e envia o resultado ao Dr
   assert.match(worker, /call\("workerHeartbeat"/);
   assert.match(worker, /IDLE_SHUTDOWN_SECONDS/);
   assert.match(worker, /time\.monotonic\(\) - idle_since >= IDLE_SHUTDOWN_SECONDS/);
+  assert.match(worker, /def download_chunks\(/);
+  assert.match(worker, /def convert_large_3mf\(/);
+  assert.match(worker, /fast_simplification\.simplify/);
+  assert.match(worker, /target_total = min\(220_000, total_faces\)/);
+  assert.match(notebook, /fast-simplification==0\.2\.0/);
+  assert.match(notebook, /trimesh==5\.2\.1/);
   assert.match(notebook, /encerra após três minutos ocioso/);
 });
 
@@ -39,6 +48,8 @@ test('Android grava a chave no Keystore, envia blocos e acompanha o resultado GL
   assert.match(kotlin, /AD5X_WONDER3D_AES/);
   assert.match(kotlin, /"chunk"/);
   assert.match(kotlin, /"enqueue3d"/);
+  assert.match(kotlin, /"enqueue3mf"/);
+  assert.match(kotlin, /submitLarge3mf/);
   assert.match(kotlin, /"jobStatus"/);
   assert.match(kotlin, /"download"/);
   assert.match(kotlin, /checkWonder3dWorker/);
@@ -53,6 +64,7 @@ test('tela oferece envio Wonder3D e mantém o ID da tarefa para retomada', () =>
   assert.match(html, /localStorage\.setItem\('ad5x_wonder3d_job'/);
   assert.match(html, /window\.pollWonder3dJob/);
   assert.match(html, /window\.onWonder3dResult/);
+  assert.match(html, /onLarge3mfJobQueued/);
   assert.match(html, /Verificar worker/);
   assert.match(html, /window\.onWonder3dWorkerStatus/);
   assert.match(html, /Retomando tarefa guardada/);

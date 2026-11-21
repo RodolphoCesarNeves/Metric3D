@@ -1,6 +1,6 @@
 # AD5X Studio 2.9.0 — worker Wonder3D no Kaggle
 
-O notebook `AD5X_Studio_2_9_0_worker.ipynb` prepara uma sessão Kaggle com GPU e executa o worker da fila persistida no Google Drive. As células foram separadas para evitar executar as centenas de células antigas do notebook `notebook_3d`.
+O notebook `AD5X_Studio_2_9_0_worker.ipynb` prepara uma sessão Kaggle com GPU e executa o worker da fila persistida no Google Drive. Além de reconstruir imagens com Wonder3D, ele recebe 3MFs grandes em blocos, converte-os no worker e devolve um STL simplificado para o celular. As células foram separadas para evitar executar as centenas de células antigas do notebook `notebook_3d`.
 
 ## Preparação da sessão Kaggle
 
@@ -25,6 +25,10 @@ O Google Drive pode ser o arquivo mestre, mas o Apps Script não é um bom servi
 3. Execute o bootstrap. Se `model_index.json`, `unet/config.json` e `scheduler/scheduler_config.json` estiverem presentes, o script usa o caminho read-only do Dataset como `pretrained_model_name_or_path`.
 
 Isso evita repetir o download dos pesos. O primeiro upload do dataset continua sendo uma etapa manual única; guardar o arquivo só no Drive não o anexa automaticamente ao Kaggle.
+
+### Conversão remota de 3MF grande
+
+O worker usa `trimesh` 5.2.1 para ler 3MF Production/Bambu/Orca e `fast-simplification` para reduzir a malha a no máximo 220 mil triângulos antes de devolver STL. Isso evita descompactar centenas de megabytes no Android. A simplificação reduz detalhes; mantenha o original e revise o STL no visualizador e no fatiador. Os blocos são baixados individualmente do Drive e remontados em arquivo temporário no Kaggle.
 
 #### Iniciar sem abrir o Kaggle
 
