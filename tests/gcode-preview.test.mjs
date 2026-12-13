@@ -232,3 +232,26 @@ test('rejects duration metadata that overflows safe integer precision', () => {
   assert.equal(parseDurationSeconds('999999999999999999999999999'), null);
   assert.equal(formatDuration(Number.MAX_VALUE), 'Não informado pelo OrcaSlicer');
 });
+
+test('extracts per-filament grams and lengths from semicolon or comma separated slicer metadata', () => {
+  const parsed = parseGcodePreview([
+    '; filament used [g] = 12.50; 4.25; 0',
+    '; filament used [mm] = 4100.00; 1400.00; 0',
+    'G90',
+    'G1 X0 Y0 Z0.2',
+    'G1 X10 Y0 E1',
+  ].join('\\n'));
+  assert.deepEqual(parsed.filamentGramsByTool, [12.5, 4.25, 0]);
+  assert.deepEqual(parsed.filamentMmByTool, [4100, 1400, 0]);
+  assert.equal(parsed.filamentGrams, 12.5);
+  assert.equal(parsed.filamentMm, 4100);
+});
+
+test('preserves repeated per-filament metadata records and ignores unsafe entries', () => {
+  const parsed = parseGcodePreview([
+    '; filament used [g] = 2.5',
+    '; filament used [g] = 3.75',
+    '; filament used [g] = 999999999999999999999999',
+  ].join('\\n'));
+  assert.deepEqual(parsed.filamentGramsByTool, [2.5, 3.75, null]);
+});
