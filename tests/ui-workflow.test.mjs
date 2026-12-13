@@ -24,10 +24,12 @@ test('remove as interfaces antigas de criação 3D, montagem PDF e fatiamento', 
 });
 
 test('nova sessão 3 oferece material, preço monetário, chaveamento e resultados', () => {
-  for (const text of ['3. Custo e consumo estimado do projeto','costMaterial','costPrice','costColorSwitch','costTime','costFilament','costTotal','parseBrlPrice','estimateProjectCost']) {
+  for (const text of ['3. Custo e consumo estimado do projeto','costMaterial','costPrice','costColorSwitch','costTime','costFilament','costTotal']) {
     assert.ok(visibleMarkup.includes(text), 'controle ou cálculo ausente: ' + text);
   }
-  assert.ok(html.includes("currency:'BRL'"));
+  for (const text of ['parseBrlPrice','estimateProjectCost',"currency:'BRL'"]) {
+    assert.ok(html.includes(text), 'lógica de cálculo ou formatação ausente: ' + text);
+  }
 });
 
 test('estimativa recalcula ao importar modelo e ao alterar material, preço ou chaveamento', () => {
