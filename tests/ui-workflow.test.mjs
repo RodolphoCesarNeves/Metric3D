@@ -185,9 +185,9 @@ test('estimativa pura garante aumento de 12% ao ativar troca de cores e não alt
   assert.ok(multi.grams>normal.grams);
   assert.ok(multi.cost>normal.cost);
   assert.ok(multi.hours>normal.hours);
-  assert.equal(multi.grams/normal.grams,1.12);
-  assert.equal(multi.cost/normal.cost,1.12);
-  assert.equal(multi.hours/normal.hours,1.12);
+  assert.ok(Math.abs(multi.grams/normal.grams-1.12)<1e-9);
+  assert.ok(Math.abs(multi.cost/normal.cost-1.12)<1e-9);
+  assert.ok(Math.abs(multi.hours/normal.hours-1.12)<1e-9);
 });
 test('estimativa soma cada malha individualmente e usa a densidade e preço selecionados', () => {
   const start=html.indexOf('function estimateProjectCost'),end=html.indexOf('costPrice.addEventListener',start);
