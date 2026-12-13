@@ -19,8 +19,8 @@ android {
         applicationId = "com.rodolpho.ad5xstudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "2.9.0"
+        versionCode = 23
+        versionName = "3.0.0"
     }
 }
 
@@ -30,10 +30,10 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 }
 
-// Exporta um APK com nome amigável para instalação e compartilhamento.
-tasks.register<Copy>("exportFoxDebugApk") {
+// Exporta um APK com nome Metric3D para instalação e compartilhamento.
+tasks.register<Copy>("exportMetric3DDebugApk") {
     dependsOn("assembleDebug")
     from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
     into(rootProject.layout.projectDirectory.dir("outputs"))
-    rename { "Fox_3D_Studio_2_9_0_debug.apk" }
+    rename { "Metric3D_3_0_0_debug.apk" }
 }

@@ -207,3 +207,11 @@ test('chave do backend é informada pelo usuário e enviada apenas como bearer e
   assert.match(kotlin, /storeSecureKey\("slicer_api_token", "AD5X_SLICER_API_AES"/);
   assert.match(kotlin, /@JavascriptInterface fun getSlicerApiToken/);
 });
+
+test('calculadora de filamento usa densidade, diâmetro, margem e preço configuráveis', () => {
+  assert.match(html, /id="gcodeDiameterMm"/);
+  assert.match(html, /id="gcodeWastePercent"/);
+  assert.match(html, /estimateFilamentCost/);
+  assert.match(html, /Parâmetros inválidos/);
+  assert.match(html, /gcodeDiameterMm','gcodeWastePercent/);
+});

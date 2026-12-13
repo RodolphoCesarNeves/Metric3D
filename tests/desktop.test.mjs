@@ -7,7 +7,7 @@ const preload = await readFile(new URL('../desktop/preload.cjs', import.meta.url
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
 test('Windows desktop starts the shared interface with Electron isolation enabled', () => {
-  assert.match(manifest.build.productName, /Fox 3D Studio/);
+  assert.match(manifest.build.productName, /Metric3D/);
   assert.match(main, /contextIsolation:\s*true/);
   assert.match(main, /nodeIntegration:\s*false/);
   assert.match(main, /sandbox:\s*true/);

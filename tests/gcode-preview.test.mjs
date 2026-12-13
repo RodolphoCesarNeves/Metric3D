@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseGcodePreview, parseDurationSeconds, formatDuration} from '../app/src/main/assets/gcode-preview.js';
+import {parseGcodePreview, parseDurationSeconds, formatDuration, estimateFilamentCost} from '../app/src/main/assets/gcode-preview.js';
 
 test('parse OrcaSlicer metadata and toolpath layers', () => {
   const gcode = `; estimated printing time (normal mode) = 1h 2m 3s\n; filament used [g] = 12.50\n; filament used [mm] = 4100.00\n; total layer number: 2\nG90\nM82\nG1 X0 Y0 Z0.2 F1200\nG1 X10 Y0 E1\n;LAYER_CHANGE\nG1 Z0.4\nG1 X10 Y10 E2\n`;
@@ -24,7 +24,7 @@ test('parse relative movement and duration formats', () => {
 
 
 test('identifica ferramentas T0-T3, extrusão por ferramenta e altura Z para vista inclinada', () => {
-  const gcode = `G90\nM82\nG1 X0 Y0 Z0.2 F1200\nT0\nG1 X10 Y0 E1\nT1\nG1 X10 Y10 E2\n;LAYER_CHANGE\nG1 Z0.4\nT3\nG1 X0 Y10 E3\n`;
+  const gcode = `G90\nM82\nG1 X0 Y0 Z0.2 F1200\nT0\nG1 X10 Y0 E1\nT1\nG1 X10 Y10 E1\n;LAYER_CHANGE\nG1 Z0.4\nT3\nG1 X0 Y10 E1\n`;
   const parsed = parseGcodePreview(gcode);
   assert.deepEqual(parsed.toolUsage, {0: 1, 1: 1, 3: 1});
   assert.equal(parsed.totalExtrusionMm, 3);
@@ -32,4 +32,44 @@ test('identifica ferramentas T0-T3, extrusão por ferramenta e altura Z para vis
   assert.equal(parsed.layers[0][0][6], 0);
   assert.equal(parsed.layers[0][1][6], 1);
   assert.equal(parsed.layers[1][0][6], 3);
+});
+
+
+test('estimates filament mass from length using selected diameter and density', () => {
+  const result = estimateFilamentCost({ filamentMm: 1000, density: 1.24, diameterMm: 1.75, pricePerKg: 100 });
+  const expected = Math.PI * (1.75 / 2) ** 2 * 1.24;
+  assert.equal(result.source, 'length');
+  assert.ok(Math.abs(result.grams - expected) < 1e-10);
+  assert.ok(Math.abs(result.cost - expected / 10) < 1e-10);
+});
+
+test('prefers slicer mass, then applies configurable waste before calculating cost', async () => {
+
+  const result = estimateFilamentCost({ filamentGrams: 20, filamentMm: 9000, pricePerKg: 80, wastePercent: 10 });
+  assert.equal(result.source, 'slicer');
+  assert.equal(result.grams, 22);
+  assert.equal(result.wasteGrams, 2);
+  assert.equal(result.cost, 1.76);
+});
+
+test('returns unavailable when G-code has no material metadata or extrusion length', async () => {
+
+  assert.deepEqual(estimateFilamentCost({ pricePerKg: 90 }), {
+    source: 'unavailable', baseGrams: null, wasteGrams: null, grams: null, kilograms: null, cost: null,
+  });
+});
+
+test('rejects invalid filament estimation parameters instead of showing misleading costs', async () => {
+
+  assert.throws(() => estimateFilamentCost({ filamentMm: 100, density: 0 }), /density/);
+  assert.throws(() => estimateFilamentCost({ filamentMm: 100, diameterMm: -1 }), /diameter/);
+  assert.throws(() => estimateFilamentCost({ filamentGrams: -1 }), /cannot be negative/);
+  assert.throws(() => estimateFilamentCost({ filamentMm: 100, wastePercent: 501 }), /between 0 and 500/);
+});
+
+test('tracks independent absolute E coordinates after switching extruders', () => {
+  const gcode = 'G90\nM82\nT0\nG1 X10 E10\nT1\nG1 X20 E5\nT0\nG1 X30 E11\nT1\nG1 X30 Y10 E7\n';
+  const parsed = parseGcodePreview(gcode);
+  assert.deepEqual(parsed.toolUsage, {0: 11, 1: 7});
+  assert.equal(parsed.totalExtrusionMm, 18);
 });

@@ -28,6 +28,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   const mmMatch = header.match(META_MM);
   const layers = [[]];
   let x = 0, y = 0, z = 0, e = 0, tool = 0, absoluteXY = true, absoluteE = true, unit = 1;
+  const extruderE = new Map();
   const toolUsage = {};
   let totalExtrusionMm = 0;
   let segmentCount = 0, layerMarkers = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -39,7 +40,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
       if (layers[layers.length - 1].length) layers.push([]);
       continue;
     }
-    const toolMatch = line.match(/^T(\d+)\b/i); if (toolMatch) { tool = Number(toolMatch[1]); continue; }
+    const toolMatch = line.match(/^T(\d+)\b/i); if (toolMatch) { tool = Number(toolMatch[1]); e = extruderE.get(tool) ?? 0; continue; }
     if (/^G20\b/i.test(line)) { unit = 25.4; continue; }
     if (/^G21\b/i.test(line)) { unit = 1; continue; }
     if (/^G90\b/i.test(line)) { absoluteXY = true; continue; }
@@ -47,7 +48,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     if (/^M82\b/i.test(line)) { absoluteE = true; continue; }
     if (/^M83\b/i.test(line)) { absoluteE = false; continue; }
     if (/^G92\b/i.test(line)) {
-      const em = line.match(/(?:^|\s)E(-?[\d.]+)/i); if (em) e = Number(em[1]);
+      const em = line.match(/(?:^|\s)E(-?[\d.]+)/i); if (em) { e = Number(em[1]); extruderE.set(tool, e); }
       continue;
     }
     const code = line.split(';', 1)[0].trim();
@@ -63,10 +64,15 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     }
     let extruding = false;
     if (values.E !== undefined) {
-      const nextE = absoluteE ? values.E : e + values.E;
-      extruding = nextE > e + 0.00001;
-      if (extruding) { const delta = absoluteE ? nextE - e : values.E; if (delta > 0) { totalExtrusionMm += delta; toolUsage[tool] = (toolUsage[tool] || 0) + delta; } }
+      const previousE = absoluteE ? (extruderE.has(tool) ? extruderE.get(tool) : 0) : e;
+      const nextE = absoluteE ? values.E : previousE + values.E;
+      extruding = nextE > previousE + 0.00001;
+      if (extruding) {
+        const delta = absoluteE ? nextE - previousE : values.E;
+        if (delta > 0) { totalExtrusionMm += delta; toolUsage[tool] = (toolUsage[tool] || 0) + delta; }
+      }
       e = nextE;
+      extruderE.set(tool, nextE);
     }
     if ((values.X !== undefined || values.Y !== undefined) && (Math.abs(nx - x) > 0.0001 || Math.abs(ny - y) > 0.0001)) {
       if (segmentCount < maxSegments) {
@@ -87,5 +93,56 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     filamentGrams: gramsMatch ? Number(gramsMatch[1]) : null,
     filamentMm: mmMatch ? Number(mmMatch[1]) : null,
     truncated: segmentCount >= maxSegments, toolUsage, totalExtrusionMm,
+  };
+}
+
+
+/**
+ * Estimates filament mass and material cost.
+ * Slicer-reported grams take precedence over length-based estimation.
+ * Length conversion assumes a circular filament cross-section.
+ */
+export function estimateFilamentCost({
+  filamentGrams = null,
+  filamentMm = null,
+  density = 1.24,
+  diameterMm = 1.75,
+  pricePerKg = 0,
+  wastePercent = 0,
+} = {}) {
+  const finiteOrNull = value => value == null || value === '' ? null : Number(value);
+  const gramsInput = finiteOrNull(filamentGrams);
+  const lengthInput = finiteOrNull(filamentMm);
+  const rho = Number(density);
+  const diameter = Number(diameterMm);
+  const price = Number(pricePerKg);
+  const waste = Number(wastePercent);
+
+  for (const [name, value] of [['filamentGrams', gramsInput], ['filamentMm', lengthInput], ['density', rho], ['diameterMm', diameter], ['pricePerKg', price], ['wastePercent', waste]]) {
+    if (value !== null && !Number.isFinite(value)) throw new TypeError(name + ' must be a finite number');
+  }
+  if (gramsInput !== null && gramsInput < 0) throw new RangeError('filamentGrams cannot be negative');
+  if (lengthInput !== null && lengthInput < 0) throw new RangeError('filamentMm cannot be negative');
+  if (!(rho > 0)) throw new RangeError('density must be greater than zero');
+  if (!(diameter > 0)) throw new RangeError('diameterMm must be greater than zero');
+  if (price < 0) throw new RangeError('pricePerKg cannot be negative');
+  if (waste < 0 || waste > 500) throw new RangeError('wastePercent must be between 0 and 500');
+
+  const source = gramsInput > 0 ? 'slicer' : lengthInput > 0 ? 'length' : 'unavailable';
+  const baseGrams = source === 'slicer'
+    ? gramsInput
+    : source === 'length'
+      ? (lengthInput * Math.PI * (diameter / 2) ** 2 / 1000) * rho
+      : null;
+  const grams = baseGrams === null ? null : baseGrams * (1 + waste / 100);
+  const cost = grams === null || price === 0 ? null : grams * price / 1000;
+
+  return {
+    source,
+    baseGrams,
+    wasteGrams: grams === null ? null : grams - baseGrams,
+    grams,
+    kilograms: grams === null ? null : grams / 1000,
+    cost,
   };
 }

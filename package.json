@@ -1,7 +1,7 @@
 {
-  "name": "fox-3d-studio",
-  "version": "2.9.0",
-  "description": "Fox 3D Studio para Windows 10/11",
+  "name": "metric3d",
+  "version": "3.0.0",
+  "description": "Metric3D — editor e preparação de modelos 3D para impressão",
   "main": "desktop/main.cjs",
   "private": true,
   "type": "module",
@@ -15,8 +15,8 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "br.com.fox3dstudio.desktop",
-    "productName": "Fox 3D Studio",
+    "appId": "br.com.metric3d.desktop",
+    "productName": "Metric3D",
     "directories": {
       "output": "outputs/windows"
     },
@@ -33,14 +33,14 @@
       ]
     },
     "nsis": {
-      "artifactName": "Fox_3D_Studio_${version}_Setup.${ext}",
+      "artifactName": "Metric3D_${version}_Setup.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     },
     "portable": {
-      "artifactName": "Fox_3D_Studio_${version}_Portable.${ext}"
+      "artifactName": "Metric3D_${version}_Portable.${ext}"
     }
   }
 }
