@@ -22,6 +22,64 @@ export function formatDuration(seconds) {
   return h ? `${h} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`;
 }
 
+function interpolateArcPoints(x, y, nx, ny, values, clockwise, unit) {
+  let cx, cy;
+  if (values.I !== undefined || values.J !== undefined) {
+    cx = x + (values.I || 0) * unit;
+    cy = y + (values.J || 0) * unit;
+  } else if (values.R !== undefined) {
+    const radius = Math.abs(values.R * unit);
+    const dx = nx - x, dy = ny - y;
+    const chord = Math.hypot(dx, dy);
+    if (!(radius > 0) || chord < 1e-8 || chord > radius * 2 + 1e-6) return null;
+    const half = chord / 2;
+    const height = Math.sqrt(Math.max(0, radius * radius - half * half));
+    const mx = (x + nx) / 2, my = (y + ny) / 2;
+    const px = -dy / chord, py = dx / chord;
+    const candidates = [
+      [mx + px * height, my + py * height],
+      [mx - px * height, my - py * height],
+    ];
+    const sweepFor = (center) => {
+      const start = Math.atan2(y - center[1], x - center[0]);
+      const end = Math.atan2(ny - center[1], nx - center[0]);
+      let sweep = end - start;
+      if (clockwise) { while (sweep >= 0) sweep -= Math.PI * 2; }
+      else { while (sweep <= 0) sweep += Math.PI * 2; }
+      return sweep;
+    };
+    const wantMajor = values.R < 0;
+    const scored = candidates.map(center => ({ center, sweep: sweepFor(center) }));
+    const chosen = scored.find(item => (Math.abs(item.sweep) > Math.PI + 1e-6) === wantMajor) || scored[0];
+    [cx, cy] = chosen.center;
+  } else {
+    return null;
+  }
+
+  const radius = Math.hypot(x - cx, y - cy);
+  if (!(radius > 0) || !Number.isFinite(radius)) return null;
+  const startAngle = Math.atan2(y - cy, x - cx);
+  const endAngle = Math.atan2(ny - cy, nx - cx);
+  let sweep = endAngle - startAngle;
+  if (Math.hypot(nx - x, ny - y) < 1e-8) sweep = clockwise ? -Math.PI * 2 : Math.PI * 2;
+  else if (clockwise) { while (sweep >= 0) sweep -= Math.PI * 2; }
+  else { while (sweep <= 0) sweep += Math.PI * 2; }
+
+  const steps = Math.max(1, Math.min(720,
+    Math.ceil(Math.abs(sweep) / (Math.PI / 36)),
+    Math.ceil(radius * Math.abs(sweep) / 1) || 1
+  ));
+  const points = [];
+  for (let i = 1; i <= steps; i++) {
+    if (i === steps) points.push([nx, ny]);
+    else {
+      const angle = startAngle + sweep * i / steps;
+      points.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]);
+    }
+  }
+  return points;
+}
+
 export function parseGcodePreview(text, maxSegments = 120000) {
   if (!Number.isSafeInteger(maxSegments) || maxSegments < 0) {
     throw new RangeError('maxSegments must be a non-negative safe integer');
@@ -64,9 +122,11 @@ export function parseGcodePreview(text, maxSegments = 120000) {
       continue;
     }
     const code = line.split(';', 1)[0].trim();
-    if (!/^G0?\s*[01]\b/i.test(code)) continue;
+    const motion = code.match(/^G0?([0-3])\b/i);
+    if (!motion) continue;
+    const motionCode = Number(motion[1]);
     const values = {};
-    for (const m of code.matchAll(/([XYZEF])\s*(-?(?:\d+\.?\d*|\.\d+))/gi)) values[m[1].toUpperCase()] = Number(m[2]);
+    for (const m of code.matchAll(/([XYZEFIJR])\s*(-?(?:\d+\.?\d*|\.\d+))/gi)) values[m[1].toUpperCase()] = Number(m[2]);
     const nx = values.X === undefined ? x : (absoluteXY ? values.X * unit + offsetX : x + values.X * unit);
     const ny = values.Y === undefined ? y : (absoluteXY ? values.Y * unit + offsetY : y + values.Y * unit);
     if (values.Z !== undefined) {
@@ -87,15 +147,25 @@ export function parseGcodePreview(text, maxSegments = 120000) {
       e = nextE;
       extruderE.set(tool, nextE);
     }
-    if ((values.X !== undefined || values.Y !== undefined) && (Math.abs(nx - x) > 0.0001 || Math.abs(ny - y) > 0.0001)) {
-      if (segmentCount < maxSegments) {
-        layers[layers.length - 1].push([x, y, nx, ny, extruding ? 1 : 0, z, tool]);
-        segmentCount++;
-      } else {
-        truncated = true;
+    if ((values.X !== undefined || values.Y !== undefined || motionCode === 2 || motionCode === 3) &&
+        (Math.abs(nx - x) > 0.0001 || Math.abs(ny - y) > 0.0001 || motionCode === 2 || motionCode === 3)) {
+      let points = [[nx, ny]];
+      if (motionCode === 2 || motionCode === 3) {
+        const arcPoints = interpolateArcPoints(x, y, nx, ny, values, motionCode === 2, unit);
+        if (arcPoints) points = arcPoints;
       }
-      minX = Math.min(minX, x, nx); maxX = Math.max(maxX, x, nx);
-      minY = Math.min(minY, y, ny); maxY = Math.max(maxY, y, ny);
+      let px = x, py = y;
+      for (const [qx, qy] of points) {
+        if (segmentCount < maxSegments) {
+          layers[layers.length - 1].push([px, py, qx, qy, extruding ? 1 : 0, z, tool]);
+          segmentCount++;
+        } else {
+          truncated = true;
+        }
+        minX = Math.min(minX, px, qx); maxX = Math.max(maxX, px, qx);
+        minY = Math.min(minY, py, qy); maxY = Math.max(maxY, py, qy);
+        px = qx; py = qy;
+      }
     }
     x = nx; y = ny;
   }
