@@ -33,3 +33,37 @@ test('identifica ferramentas T0-T3, extrusão por ferramenta e altura Z para vis
   assert.equal(parsed.layers[0][1][6], 1);
   assert.equal(parsed.layers[1][0][6], 3);
 });
+
+
+test('estimates filament mass from length using selected diameter and density', () => {
+  const { estimateFilamentCost } = await import('../app/src/main/assets/gcode-preview.js');
+  const result = estimateFilamentCost({ filamentMm: 1000, density: 1.24, diameterMm: 1.75, pricePerKg: 100 });
+  const expected = Math.PI * (1.75 / 2) ** 2 * 1.24;
+  assert.equal(result.source, 'length');
+  assert.ok(Math.abs(result.grams - expected) < 1e-10);
+  assert.ok(Math.abs(result.cost - expected / 10) < 1e-10);
+});
+
+test('prefers slicer mass, then applies configurable waste before calculating cost', async () => {
+  const { estimateFilamentCost } = await import('../app/src/main/assets/gcode-preview.js');
+  const result = estimateFilamentCost({ filamentGrams: 20, filamentMm: 9000, pricePerKg: 80, wastePercent: 10 });
+  assert.equal(result.source, 'slicer');
+  assert.equal(result.grams, 22);
+  assert.equal(result.wasteGrams, 2);
+  assert.equal(result.cost, 1.76);
+});
+
+test('returns unavailable when G-code has no material metadata or extrusion length', async () => {
+  const { estimateFilamentCost } = await import('../app/src/main/assets/gcode-preview.js');
+  assert.deepEqual(estimateFilamentCost({ pricePerKg: 90 }), {
+    source: 'unavailable', baseGrams: null, wasteGrams: null, grams: null, kilograms: null, cost: null,
+  });
+});
+
+test('rejects invalid filament estimation parameters instead of showing misleading costs', async () => {
+  const { estimateFilamentCost } = await import('../app/src/main/assets/gcode-preview.js');
+  assert.throws(() => estimateFilamentCost({ filamentMm: 100, density: 0 }), /density/);
+  assert.throws(() => estimateFilamentCost({ filamentMm: 100, diameterMm: -1 }), /diameter/);
+  assert.throws(() => estimateFilamentCost({ filamentGrams: -1 }), /cannot be negative/);
+  assert.throws(() => estimateFilamentCost({ filamentMm: 100, wastePercent: 501 }), /between 0 and 500/);
+});
