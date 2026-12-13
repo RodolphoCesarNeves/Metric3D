@@ -38,6 +38,12 @@ test('estimativa recalcula ao importar modelo e ao alterar material, preço ou c
   }
 });
 
+test('estimativa rejeita densidade inválida e resultados fora do limite numérico', () => {
+  assert.ok(html.includes("!Number.isFinite(density)||density<=0"), 'validação de densidade ausente');
+  assert.ok(html.includes("!Number.isFinite(grams)||!Number.isFinite(cost)||!Number.isFinite(hours)"), 'proteção contra overflow ausente');
+  assert.ok(html.includes('O modelo excede os limites numéricos para estimativa.'), 'mensagem para estimativa inválida ausente');
+});
+
 test('parser de preço BRL interpreta separadores brasileiros e decimais', () => {
   const start = html.indexOf('function parseBrlPrice');
   const end = html.indexOf('function formatBrlInput', start);
