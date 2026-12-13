@@ -65,10 +65,10 @@ function interpolateArcPoints(x, y, nx, ny, values, clockwise, unit) {
   else if (clockwise) { while (sweep >= 0) sweep -= Math.PI * 2; }
   else { while (sweep <= 0) sweep += Math.PI * 2; }
 
-  const steps = Math.max(1, Math.min(720,
+  const steps = Math.max(1, Math.min(720, Math.max(
     Math.ceil(Math.abs(sweep) / (Math.PI / 36)),
     Math.ceil(radius * Math.abs(sweep) / 1) || 1
-  ));
+  )));
   const points = [];
   for (let i = 1; i <= steps; i++) {
     if (i === steps) points.push([nx, ny]);
