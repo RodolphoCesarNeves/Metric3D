@@ -7,7 +7,7 @@ const MAX_DECLARED_LAYER_COUNT = 1_000_000;
 function parseSafeMetadataNumber(match) {
   if (!match) return null;
   const value = Number(match[1]);
-  return Number.isFinite(value) && value >= 0 ? value : null;
+  return Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER ? value : null;
 }
 
 export function parseDurationSeconds(value) {
