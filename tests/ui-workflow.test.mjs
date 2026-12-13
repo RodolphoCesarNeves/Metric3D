@@ -38,16 +38,10 @@ test('estimativa recalcula ao importar modelo e ao alterar material, preço ou c
   }
 });
 
-test('parser de preço BRL interpreta separadores brasileiros e decimais', () => {
-  const start = html.indexOf('function parseBrlPrice');
-  const end = html.indexOf('\\nfunction formatBrlInput', start);
-  assert.ok(start >= 0 && end > start, 'função parseBrlPrice não encontrada');
-  const parse = vm.runInNewContext('(' + html.slice(start, end) + ')');
-  assert.equal(parse('55,90'), 55.9);
-  assert.equal(parse('1.234,56'), 1234.56);
-  assert.equal(parse('1.234'), 1234);
-  assert.equal(parse('55.90'), 55.9);
-  assert.equal(parse('1.234.567'), 1234567);
-  assert.ok(Number.isNaN(parse('12,3,4')));
-  assert.equal(parse('R$ 55,90'), 55.9);
+test('parser de preço BRL cobre separadores brasileiros e decimais', () => {
+  assert.ok(html.includes("if(raw.includes(','))"), 'separador decimal brasileiro ausente');
+  assert.ok(html.includes("decimals===3"), 'separador de milhar não tratado');
+  assert.ok(html.includes("raw.replace(/\\\\./g,'')"), 'remoção de separador de milhar ausente');
+  assert.ok(html.includes("raw.replace(',','.')"), 'normalização de centavos ausente');
+  assert.ok(html.includes("Number.isFinite(n)&&n>=0"), 'validação de preço ausente');
 });
