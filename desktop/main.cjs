@@ -67,7 +67,7 @@ app.whenReady().then(async () => {
       return new Response(body, { headers: { 'content-type': mimeTypes[path.extname(target).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store' } });
     } catch (e) { return new Response(String(e.message || 'Arquivo não encontrado'), { status: 404 }); }
   });
-  win = new BrowserWindow({ width: 1440, height: 960, minWidth: 1024, minHeight: 700, title: 'Fox 3D Studio 2.9.0', backgroundColor: '#0b1020', webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true } });
+  win = new BrowserWindow({ width: 1440, height: 960, minWidth: 1024, minHeight: 700, title: 'Metric3D 3.0.0', backgroundColor: '#0b1020', webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('render-process-gone', (_event, details) => log('render-process-gone', details));
   win.webContents.on('did-fail-load', (_event, code, description, url) => log('did-fail-load', { code, description, url }));
