@@ -1,6 +1,7 @@
 const META_TIME = /(?:estimated printing time(?:\s*\([^)]*\))?|model printing time|print time)\s*[:=]\s*([^\r\n]+)/i;
 const META_GRAMS = /(?:total\s+)?filament used\s*\[g\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i;
 const META_MM = /(?:total\s+)?filament used\s*\[mm\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i;
+const META_LAYERS = /total\s+layer\s+number\s*[:=]\s*(\d+)/i;
 
 export function parseDurationSeconds(value) {
   if (!value) return null;
