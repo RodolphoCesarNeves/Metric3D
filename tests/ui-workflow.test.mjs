@@ -129,3 +129,12 @@ test('callbacks legados usam escrita protegida para campos removidos', () => {
     assert.ok(html.includes("setInputValueIfPresent('"+id+"'"), 'setter protegido ausente para '+id);
   }
 });
+
+test('startup skips legacy backend URL field when it was removed from the UI', () => {
+  const start = html.indexOf("(()=>{const input=document.getElementById('reconstructionUrl')");
+  const end = html.indexOf("})();", start) + 5;
+  assert.ok(start >= 0 && end > start, 'initializer for legacy backend URL not found');
+  const source = html.slice(start, end);
+  assert.ok(source.includes('if(!input)return;'), 'initializer does not exit when the legacy field is absent');
+  assert.ok(source.indexOf('if(!input)return;') < source.indexOf('input.value='), 'field is accessed before the null guard');
+});
