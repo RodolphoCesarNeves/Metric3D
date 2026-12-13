@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseGcodePreview, parseDurationSeconds, formatDuration} from '../app/src/main/assets/gcode-preview.js';
+import {parseGcodePreview, parseDurationSeconds, formatDuration, estimateFilamentCost} from '../app/src/main/assets/gcode-preview.js';
 
 test('parse OrcaSlicer metadata and toolpath layers', () => {
   const gcode = `; estimated printing time (normal mode) = 1h 2m 3s\n; filament used [g] = 12.50\n; filament used [mm] = 4100.00\n; total layer number: 2\nG90\nM82\nG1 X0 Y0 Z0.2 F1200\nG1 X10 Y0 E1\n;LAYER_CHANGE\nG1 Z0.4\nG1 X10 Y10 E2\n`;
@@ -36,7 +36,6 @@ test('identifica ferramentas T0-T3, extrusão por ferramenta e altura Z para vis
 
 
 test('estimates filament mass from length using selected diameter and density', () => {
-  const { estimateFilamentCost } = await import('../app/src/main/assets/gcode-preview.js');
   const result = estimateFilamentCost({ filamentMm: 1000, density: 1.24, diameterMm: 1.75, pricePerKg: 100 });
   const expected = Math.PI * (1.75 / 2) ** 2 * 1.24;
   assert.equal(result.source, 'length');
