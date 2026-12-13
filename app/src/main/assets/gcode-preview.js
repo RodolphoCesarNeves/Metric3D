@@ -64,7 +64,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     }
     let extruding = false;
     if (values.E !== undefined) {
-      const previousE = absoluteE ? (extruderE.get(tool) ?? e) : e;
+      const previousE = absoluteE ? (extruderE.has(tool) ? extruderE.get(tool) : 0) : e;
       const nextE = absoluteE ? values.E : previousE + values.E;
       extruding = nextE > previousE + 0.00001;
       if (extruding) {
