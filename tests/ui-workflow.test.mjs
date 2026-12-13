@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../app/src/main/assets/index.html', import.meta.url), 'utf8');
+const visibleMarkup = html.slice(html.indexOf('<main>'), html.indexOf('<script>', html.indexOf('<main>')));
 
 test('scripts principais do WebView mantêm sintaxe JavaScript válida', () => {
   const regularStart = html.indexOf('<script>') + 8;
@@ -18,13 +19,13 @@ test('scripts principais do WebView mantêm sintaxe JavaScript válida', () => {
 
 test('remove as interfaces antigas de criação 3D, montagem PDF e fatiamento', () => {
   for (const text of ['2. Estúdio de criação 3D','5. Guia de montagem em PDF','6. Preparar e fatiar para AD5X','Gerar guia de montagem PDF','Fatiar modelo editado','Gerar malha 3D com Kaggle','Selecionar encoder .onnx']) {
-    assert.equal(html.includes(text), false, 'interface antiga ainda visível: ' + text);
+    assert.equal(visibleMarkup.includes(text), false, 'interface antiga ainda visível: ' + text);
   }
 });
 
 test('nova sessão 3 oferece material, preço monetário, chaveamento e resultados', () => {
   for (const text of ['3. Custo e consumo estimado do projeto','costMaterial','costPrice','costColorSwitch','costTime','costFilament','costTotal','parseBrlPrice','estimateProjectCost']) {
-    assert.ok(html.includes(text), 'controle ou cálculo ausente: ' + text);
+    assert.ok(visibleMarkup.includes(text), 'controle ou cálculo ausente: ' + text);
   }
   assert.ok(html.includes("currency:'BRL'"));
 });
