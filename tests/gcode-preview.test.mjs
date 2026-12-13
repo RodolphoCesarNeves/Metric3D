@@ -44,7 +44,7 @@ test('estimates filament mass from length using selected diameter and density', 
 });
 
 test('prefers slicer mass, then applies configurable waste before calculating cost', async () => {
-  const { estimateFilamentCost } = await import('../app/src/main/assets/gcode-preview.js');
+
   const result = estimateFilamentCost({ filamentGrams: 20, filamentMm: 9000, pricePerKg: 80, wastePercent: 10 });
   assert.equal(result.source, 'slicer');
   assert.equal(result.grams, 22);
@@ -53,14 +53,14 @@ test('prefers slicer mass, then applies configurable waste before calculating co
 });
 
 test('returns unavailable when G-code has no material metadata or extrusion length', async () => {
-  const { estimateFilamentCost } = await import('../app/src/main/assets/gcode-preview.js');
+
   assert.deepEqual(estimateFilamentCost({ pricePerKg: 90 }), {
     source: 'unavailable', baseGrams: null, wasteGrams: null, grams: null, kilograms: null, cost: null,
   });
 });
 
 test('rejects invalid filament estimation parameters instead of showing misleading costs', async () => {
-  const { estimateFilamentCost } = await import('../app/src/main/assets/gcode-preview.js');
+
   assert.throws(() => estimateFilamentCost({ filamentMm: 100, density: 0 }), /density/);
   assert.throws(() => estimateFilamentCost({ filamentMm: 100, diameterMm: -1 }), /diameter/);
   assert.throws(() => estimateFilamentCost({ filamentGrams: -1 }), /cannot be negative/);
