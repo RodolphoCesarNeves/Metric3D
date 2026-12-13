@@ -59,7 +59,6 @@ test('handles projects without slicer settings or plate previews', () => {
 });
 
 test('rejects invalid ZIP data and packages without the 3MF model document', () => {
-  assert.throws(() => parse3MFProjectMetadata(new Uint8Array([1, 2, 3]).buffer), /Pacote 3MF inválido/);
-  const archive = zipSync({ 'Metadata/project_settings.config': strToU8('{}') });
-  assert.throws(() => parse3MFProjectMetadata(archive.buffer), /sem 3D\/3dmodel\.model/);
+  assert.throws(() => parse3MFProjectMetadata(new Uint8Array([1, 2, 3]).buffer, () => { throw new Error('bad zip'); }), /Pacote 3MF inválido/);
+  assert.throws(() => parse3MFProjectMetadataEntries({ 'Metadata/project_settings.config': strToU8('{}') }), /sem 3D\/3dmodel\.model/);
 });
