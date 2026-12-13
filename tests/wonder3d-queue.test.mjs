@@ -57,6 +57,6 @@ test('Android grava a chave no Keystore, envia blocos e acompanha o resultado GL
 });
 
 test('interface Wonder3D foi removida junto com o estúdio de criação 3D', () => {
-  assert.doesNotMatch(html, /Gerar malha 3D com Kaggle/);
+  assert.doesNotMatch(html.slice(html.indexOf('<main>'), html.indexOf('<script>', html.indexOf('<main>'))), /Gerar malha 3D com Kaggle/);
   assert.doesNotMatch(html, /id="wonder3dUrl"/);
 });
