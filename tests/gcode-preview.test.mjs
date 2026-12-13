@@ -125,7 +125,7 @@ test('duration parser does not extract misleading numbers from arbitrary text', 
 
 test('interpolates clockwise and counterclockwise G2/G3 arcs into preview segments', () => {
   const ccw = parseGcodePreview('G90\\nM83\\nG1 X10 Y0\\nG3 X0 Y10 I-10 J0 E2\\n');
-  assert.ok(ccw.segmentCount > 10);
+  assert.ok(ccw.segmentCount > 10, JSON.stringify(ccw));
   assert.equal(ccw.totalExtrusionMm, 2);
   assert.deepEqual(ccw.bounds, { minX: 0, minY: 0, maxX: 10, maxY: 10 });
   const lastCcw = ccw.layers[0].at(-1);
@@ -142,7 +142,7 @@ test('interpolates clockwise and counterclockwise G2/G3 arcs into preview segmen
 
 test('supports radius-defined G2/G3 arcs and applies preview segment limits to generated chords', () => {
   const arc = parseGcodePreview('G90\\nG1 X10 Y0\\nG3 X0 Y10 R10\\n');
-  assert.ok(arc.segmentCount > 2);
+  assert.ok(arc.segmentCount > 2, JSON.stringify(arc));
   assert.ok(Math.abs(arc.layers[0].at(-1)[2]) < 1e-8);
   assert.ok(Math.abs(arc.layers[0].at(-1)[3] - 10) < 1e-8);
 
