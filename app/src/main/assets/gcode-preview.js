@@ -2,22 +2,34 @@ const META_TIME = /(?:estimated printing time(?:\s*\([^)]*\))?|model printing ti
 const META_GRAMS = /(?:total\s+)?filament used\s*\[g\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i;
 const META_MM = /(?:total\s+)?filament used\s*\[mm\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i;
 const META_LAYERS = /total\s+layer\s+number\s*[:=]\s*(\d+)/i;
+const MAX_DECLARED_LAYER_COUNT = 1_000_000;
+
+function parseSafeMetadataNumber(match) {
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
 
 export function parseDurationSeconds(value) {
   if (!value) return null;
   const s = String(value).trim();
   const clock = s.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
-  if (clock) return Number(clock[1] || 0) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
+  if (clock) {
+    const seconds = Number(clock[1] || 0) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
+    return Number.isSafeInteger(seconds) ? seconds : null;
+  }
   const parts = s.match(/^(?:(\d+(?:\.\d+)?)\s*h)?\s*(?:(\d+(?:\.\d+)?)\s*m)?\s*(?:(\d+(?:\.\d+)?)\s*s)?$/i);
   if (parts && (parts[1] !== undefined || parts[2] !== undefined || parts[3] !== undefined)) {
-    return Math.round(Number(parts[1] || 0) * 3600 + Number(parts[2] || 0) * 60 + Number(parts[3] || 0));
+    const seconds = Number(parts[1] || 0) * 3600 + Number(parts[2] || 0) * 60 + Number(parts[3] || 0);
+    return Number.isSafeInteger(Math.round(seconds)) ? Math.round(seconds) : null;
   }
   const raw = s.match(/^\d+(?:\.\d+)?$/);
-  return raw && Number(s) > 0 ? Math.round(Number(s)) : null;
+  const seconds = raw ? Number(s) : NaN;
+  return Number.isSafeInteger(Math.round(seconds)) && seconds > 0 ? Math.round(seconds) : null;
 }
 
 export function formatDuration(seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return 'Não informado pelo OrcaSlicer';
+  if (!Number.isSafeInteger(Math.round(seconds)) || seconds <= 0) return 'Não informado pelo OrcaSlicer';
   const totalSeconds = Math.round(seconds);
   const h = Math.floor(totalSeconds / 3600), m = Math.floor((totalSeconds % 3600) / 60), s = totalSeconds % 60;
   return h ? `${h} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`;
@@ -91,8 +103,10 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   const mmMatch = header.match(META_MM);
   const layersMatch = header.match(META_LAYERS);
   const parsedLayerCount = layersMatch ? Number(layersMatch[1]) : 0;
-  // Não permita que metadados inválidos ou acima do limite inteiro seguro contaminem a UI.
-  const declaredLayerCount = Number.isSafeInteger(parsedLayerCount) && parsedLayerCount >= 0 ? parsedLayerCount : 0;
+  // Limite defensivo contra metadados corrompidos que inflariam a UI.
+  const declaredLayerCount = Number.isSafeInteger(parsedLayerCount) && parsedLayerCount >= 0 && parsedLayerCount <= MAX_DECLARED_LAYER_COUNT ? parsedLayerCount : 0;
+  const filamentGrams = parseSafeMetadataNumber(gramsMatch);
+  const filamentMm = parseSafeMetadataNumber(mmMatch);
   const layers = [[]];
   let x = 0, y = 0, z = 0, e = 0, tool = 0, absoluteXY = true, absoluteE = true, unit = 1;
   let offsetX = 0, offsetY = 0, offsetZ = 0;
@@ -188,8 +202,8 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     layers, layerCount: Math.max(layers.length, markerCount || 0, declaredLayerCount), segmentCount,
     bounds: Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null,
     printTimeSeconds: timeMatch ? parseDurationSeconds(timeMatch[1]) : null,
-    filamentGrams: gramsMatch ? Number(gramsMatch[1]) : null,
-    filamentMm: mmMatch ? Number(mmMatch[1]) : null,
+    filamentGrams,
+    filamentMm,
     truncated, toolUsage, totalExtrusionMm,
   };
 }
