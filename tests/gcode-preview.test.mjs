@@ -66,3 +66,10 @@ test('rejects invalid filament estimation parameters instead of showing misleadi
   assert.throws(() => estimateFilamentCost({ filamentGrams: -1 }), /cannot be negative/);
   assert.throws(() => estimateFilamentCost({ filamentMm: 100, wastePercent: 501 }), /between 0 and 500/);
 });
+
+test('tracks independent absolute E coordinates after switching extruders', () => {
+  const gcode = 'G90\\nM82\\nT0\\nG1 X10 E10\\nT1\\nG1 X20 E5\\nT0\\nG1 X30 E11\\nT1\\nG1 X30 Y10 E7\\n';
+  const parsed = parseGcodePreview(gcode);
+  assert.deepEqual(parsed.toolUsage, {0: 11, 1: 7});
+  assert.equal(parsed.totalExtrusionMm, 18);
+});
