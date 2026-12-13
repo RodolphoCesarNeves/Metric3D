@@ -85,7 +85,7 @@ test('resets XYZ and active extruder coordinates with G92 without drawing a fals
 test('converts inch-mode XYZ and E distances to millimeters', () => {
   const parsed = parseGcodePreview('G20\nG90\nM82\nG1 X1 Y0 Z0.2 E1\nG1 X2 E2\n');
   assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 50.8, maxY: 0 });
-  assert.ok(Math.abs(parsed.totalExtrusionMm - 76.2) < 1e-10);
+  assert.ok(Math.abs(parsed.totalExtrusionMm - 50.8) < 1e-10);
   assert.equal(parsed.layers[0][0][5], 5.08);
 });
 
