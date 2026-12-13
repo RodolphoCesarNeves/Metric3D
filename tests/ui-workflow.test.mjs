@@ -117,3 +117,15 @@ test('inicialização não escreve endpoint salvo em campo Wonder3D removido', (
   assert.ok(source.includes("setInputValueIfPresent('wonder3dUrl',url)"), 'endpoint salvo não usa setter tolerante a campos ausentes');
   assert.ok(!source.includes("getElementById('wonder3dUrl').value=url"), 'a inicialização ainda grava diretamente em campo removido');
 });
+
+test('não há atribuições diretas de value a elementos inexistentes na interface', () => {
+  const ids = new Set([...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(m => m[1]));
+  const writes = [...html.matchAll(/document\\.getElementById\\((['"])([^'"]+)\\1\\)\\.value\\s*=/g)];
+  const missing = writes.map(m => m[2]).filter(id => !ids.has(id));
+  assert.deepEqual(missing, [], 'atribuições diretas em campos ausentes: ' + missing.join(', '));
+});
+test('callbacks legados usam escrita protegida para campos removidos', () => {
+  for (const id of ['wonder3dUrl','geminiApiKey','photoWidthCalc','photoDepthCalc','drawingWidthCalc','drawingDepthCalc','photoPartColor','backendApiToken']) {
+    assert.ok(html.includes("setInputValueIfPresent('"+id+"'"), 'setter protegido ausente para '+id);
+  }
+});
