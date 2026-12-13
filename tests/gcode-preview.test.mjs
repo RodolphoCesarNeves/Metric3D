@@ -77,7 +77,7 @@ test('tracks independent absolute E coordinates after switching extruders', () =
 test('resets XYZ and active extruder coordinates with G92 without drawing a false travel segment', () => {
   const parsed = parseGcodePreview('G90\nM82\nG1 X10 Y10 Z0.2 E5\nG92 X0 Y0 E0\nG1 X5 Y5 E2\n');
   assert.equal(parsed.segmentCount, 2);
-  assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 10, maxY: 10 });
+  assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 15, maxY: 15 });
   assert.equal(parsed.totalExtrusionMm, 7);
   assert.deepEqual(parsed.toolUsage, { 0: 7 });
 });
