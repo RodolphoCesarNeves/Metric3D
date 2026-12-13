@@ -130,6 +130,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     for (const m of code.matchAll(/([XYZEFIJR])\s*(-?(?:\d+\.?\d*|\.\d+))/gi)) values[m[1].toUpperCase()] = Number(m[2]);
     const nx = values.X === undefined ? x : (absoluteXY ? values.X * unit + offsetX : x + values.X * unit);
     const ny = values.Y === undefined ? y : (absoluteXY ? values.Y * unit + offsetY : y + values.Y * unit);
+    const startZ = z;
     if (values.Z !== undefined) {
       const nz = absoluteXY ? values.Z * unit + offsetZ : z + values.Z * unit;
       if (!layerMarkers && Math.abs(nz - z) > 0.015 && layers[layers.length - 1].length) layers.push([]);
@@ -156,9 +157,13 @@ export function parseGcodePreview(text, maxSegments = 120000) {
         if (arcPoints) points = arcPoints;
       }
       let px = x, py = y;
-      for (const [qx, qy] of points) {
+      for (let pointIndex = 0; pointIndex < points.length; pointIndex++) {
+        const [qx, qy] = points[pointIndex];
+        const segmentZ = (motionCode === 2 || motionCode === 3) && values.Z !== undefined
+          ? startZ + (z - startZ) * ((pointIndex + 1) / points.length)
+          : z;
         if (segmentCount < maxSegments) {
-          layers[layers.length - 1].push([px, py, qx, qy, extruding ? 1 : 0, z, tool]);
+          layers[layers.length - 1].push([px, py, qx, qy, extruding ? 1 : 0, segmentZ, tool]);
           segmentCount++;
         } else {
           truncated = true;
