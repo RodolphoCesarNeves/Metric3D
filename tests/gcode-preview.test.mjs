@@ -197,3 +197,16 @@ test('accepts numbered layer markers and G92 coordinate resets', () => {
   assert.equal(parsed.segmentCount, 2);
   assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 15, maxY: 15 });
 });
+
+
+test('uses OrcaSlicer declared layer count when layer markers are absent', () => {
+  const parsed = parseGcodePreview([
+    '; total layer number: 128',
+    '; estimated printing time (normal mode) = 2h 10m',
+    'G90',
+    'G1 X0 Y0 Z0.2',
+    'G1 X10 Y0 E1',
+  ].join('\\n'));
+  assert.equal(parsed.layerCount, 128);
+  assert.equal(parsed.layers.length, 1);
+});
