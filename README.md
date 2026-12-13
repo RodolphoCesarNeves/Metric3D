@@ -120,7 +120,7 @@ O fatiamento depende de um servidor com OrcaSlicer CLI e os três perfis correta
 - Importação de arquivo G-code.
 - Prévia da trajetória em vista superior 2D e vista inclinada 3D.
 - Navegação/seleção de camadas.
-- Exibição de quantidade de camadas e segmentos.
+- Exibição de quantidade de camadas (marcadores do arquivo e metadado total informado pelo fatiador) e segmentos.
 - Estatísticas de tempo e material quando presentes nos comentários do fatiador.
 - Distribuição de extrusão por ferramenta.
 - Identificação de ferramentas T0 a T3.
