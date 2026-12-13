@@ -43,7 +43,7 @@ test('estimates filament mass from length using selected diameter and density', 
   assert.ok(Math.abs(result.cost - expected / 10) < 1e-10);
 });
 
-test('prefers slicer mass, then applies configurable waste before calculating cost', async () => {
+test('prefers slicer mass, then applies configurable waste before calculating cost', () => {
 
   const result = estimateFilamentCost({ filamentGrams: 20, filamentMm: 9000, pricePerKg: 80, wastePercent: 10 });
   assert.equal(result.source, 'slicer');
@@ -52,7 +52,7 @@ test('prefers slicer mass, then applies configurable waste before calculating co
   assert.equal(result.cost, 1.76);
 });
 
-test('returns unavailable when G-code has no material metadata or extrusion length', async () => {
+test('returns unavailable when G-code has no material metadata or extrusion length', () => {
 
   assert.deepEqual(estimateFilamentCost({ pricePerKg: 90 }), {
     source: 'unavailable', baseGrams: null, wasteGrams: null, grams: null, kilograms: null, cost: null,
@@ -72,4 +72,24 @@ test('tracks independent absolute E coordinates after switching extruders', () =
   const parsed = parseGcodePreview(gcode);
   assert.deepEqual(parsed.toolUsage, {0: 11, 1: 7});
   assert.equal(parsed.totalExtrusionMm, 18);
+});
+
+test('resets XYZ and active extruder coordinates with G92 without drawing a false travel segment', () => {
+  const parsed = parseGcodePreview('G90\nM82\nG1 X10 Y10 Z0.2 E5\nG92 X0 Y0 E0\nG1 X5 Y5 E2\n');
+  assert.equal(parsed.segmentCount, 2);
+  assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 10, maxY: 10 });
+  assert.equal(parsed.totalExtrusionMm, 7);
+  assert.deepEqual(parsed.toolUsage, { 0: 7 });
+});
+
+test('converts inch-mode XYZ and E distances to millimeters', () => {
+  const parsed = parseGcodePreview('G20\nG90\nM82\nG1 X1 Y0 Z0.2 E1\nG1 X2 E2\n');
+  assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 50.8, maxY: 0 });
+  assert.ok(Math.abs(parsed.totalExtrusionMm - 76.2) < 1e-10);
+  assert.equal(parsed.layers[0][0][5], 5.08);
+});
+
+test('rounds duration before splitting hours, minutes and seconds', () => {
+  assert.equal(formatDuration(3599.9), '1 h 0 min');
+  assert.equal(formatDuration(59.9), '1 min 0 s');
 });
