@@ -37,3 +37,16 @@ test('estimativa recalcula ao importar modelo e ao alterar material, preço ou c
     assert.ok(html.includes(text), 'atualização ausente: ' + text);
   }
 });
+
+test('parser de preço BRL interpreta separadores brasileiros e decimais', () => {
+  const match = html.match(/function parseBrlPrice\\(value\\)\\{[^}]+\\}/);
+  assert.ok(match, 'função parseBrlPrice não encontrada');
+  const parse = vm.runInNewContext('(' + match[0].replace(/^function parseBrlPrice/, 'function') + ')');
+  assert.equal(parse('55,90'), 55.9);
+  assert.equal(parse('1.234,56'), 1234.56);
+  assert.equal(parse('1.234'), 1234);
+  assert.equal(parse('55.90'), 55.9);
+  assert.equal(parse('1.234.567'), 1234567);
+  assert.ok(Number.isNaN(parse('12,3,4')));
+  assert.ok(Number.isNaN(parse('R$ 55,90')));
+});
