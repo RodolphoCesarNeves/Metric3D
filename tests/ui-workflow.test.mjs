@@ -148,3 +148,30 @@ test('listeners diretos não são registrados em elementos ausentes do HTML', ()
 test('listener do controle de camadas G-code é opcional quando a tela foi removida', () => {
   assert.ok(html.includes("document.getElementById('gcodeLayerRange')?.addEventListener('input',renderGcodePreview)"));
 });
+
+test('chaveamento de cores nunca reduz consumo, custo ou tempo estimados', () => {
+  const start = html.indexOf('function estimateProjectCost');
+  const end = html.indexOf('costPrice.addEventListener', start);
+  const source = html.slice(start, end);
+  assert.ok(source.includes('const colorFactor=costColorSwitch.checked?1.12:1'));
+  assert.ok(source.includes('grams=volumeMm3/1000*density*0.28*colorFactor'));
+  assert.ok(source.includes('cost=grams/1000*price'));
+  assert.ok(source.includes('hours=volumeMm3*0.28*colorFactor/36000*TIME_CALIBRATION_FACTOR'));
+});
+test('exclusão, duplicação e manutenção da peça selecionada recalculam a estimativa', () => {
+  for (const fn of ['window.deleteSelectedPart','window.duplicateSelectedPart','window.deleteAllButSelected']) {
+    const start=html.indexOf(fn);
+    assert.ok(start>=0, fn+' ausente');
+    const source=html.slice(start, start+2200);
+    assert.ok(source.includes('estimateProjectCost()') || source.includes('refreshSize()'), fn+' não atualiza a estimativa');
+  }
+  assert.ok(html.includes('copy=source.clone(true)'), 'duplicação profunda da peça ausente');
+  assert.ok(html.includes('source.parent.add(copy)'), 'cópia não é adicionada à mesma hierarquia da mesa');
+});
+test('alterações de escala atualizam novamente os indicadores do projeto', () => {
+  const start=html.indexOf('function refreshSize()'), end=html.indexOf('function updateObjectPicker',start);
+  assert.ok(html.slice(start,end).includes('estimateProjectCost()'), 'refreshSize não dispara recálculo');
+});
+test('tempo estimado aplica fator de calibração explícito de três vezes', () => {
+  assert.ok(html.includes('const TIME_CALIBRATION_FACTOR=3'));
+});
