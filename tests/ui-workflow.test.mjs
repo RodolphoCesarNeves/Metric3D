@@ -86,3 +86,13 @@ test('estimativa ignora malhas vazias ou sem triângulos antes de acessar índic
   const source = html.slice(start, end);
   assert.ok(source.includes('if(count<3)continue;'), 'malhas sem triângulos não são ignoradas antes de ler o primeiro índice');
 });
+
+test('estimativa reutiliza vetor temporário para evitar alocação por triângulo', () => {
+  const start = html.indexOf('function estimateProjectCost');
+  const end = html.indexOf('costPrice.addEventListener', start);
+  assert.ok(start >= 0 && end > start, 'função de estimativa não encontrada');
+  const source = html.slice(start, end);
+  assert.ok(source.includes('cross=new THREE.Vector3()'), 'vetor temporário reutilizável ausente');
+  assert.ok(source.includes('cross.crossVectors(b,c)'), 'produto vetorial não reutiliza o vetor temporário');
+  assert.ok(!source.includes('b.clone().cross(c)'), 'alocação de vetor por triângulo ainda presente');
+});
