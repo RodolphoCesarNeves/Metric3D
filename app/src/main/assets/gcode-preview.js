@@ -29,6 +29,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   const mmMatch = header.match(META_MM);
   const layers = [[]];
   let x = 0, y = 0, z = 0, e = 0, tool = 0, absoluteXY = true, absoluteE = true, unit = 1;
+  let offsetX = 0, offsetY = 0, offsetZ = 0;
   const extruderE = new Map();
   const toolUsage = {};
   let totalExtrusionMm = 0;
@@ -52,9 +53,9 @@ export function parseGcodePreview(text, maxSegments = 120000) {
       for (const match of line.matchAll(/(?:^|\s)([XYZE])\s*(-?(?:\d+\.?\d*|\.\d+))/gi)) {
         const axis = match[1].toUpperCase();
         const value = Number(match[2]) * unit;
-        if (axis === 'X') x = value;
-        else if (axis === 'Y') y = value;
-        else if (axis === 'Z') z = value;
+        if (axis === 'X') offsetX = x - value;
+        else if (axis === 'Y') offsetY = y - value;
+        else if (axis === 'Z') offsetZ = z - value;
         else { e = value; extruderE.set(tool, value); }
       }
       continue;
@@ -63,10 +64,10 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     if (!/^G0?\s*[01]\b/i.test(code)) continue;
     const values = {};
     for (const m of code.matchAll(/([XYZEF])\s*(-?(?:\d+\.?\d*|\.\d+))/gi)) values[m[1].toUpperCase()] = Number(m[2]);
-    const nx = values.X === undefined ? x : (absoluteXY ? values.X * unit : x + values.X * unit);
-    const ny = values.Y === undefined ? y : (absoluteXY ? values.Y * unit : y + values.Y * unit);
+    const nx = values.X === undefined ? x : (absoluteXY ? values.X * unit + offsetX : x + values.X * unit);
+    const ny = values.Y === undefined ? y : (absoluteXY ? values.Y * unit + offsetY : y + values.Y * unit);
     if (values.Z !== undefined) {
-      const nz = absoluteXY ? values.Z * unit : z + values.Z * unit;
+      const nz = absoluteXY ? values.Z * unit + offsetZ : z + values.Z * unit;
       if (!layerMarkers && Math.abs(nz - z) > 0.015 && layers[layers.length - 1].length) layers.push([]);
       z = nz;
     }
