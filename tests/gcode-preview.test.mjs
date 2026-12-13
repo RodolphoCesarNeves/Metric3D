@@ -211,3 +211,24 @@ test('ignores unsafe OrcaSlicer layer counts without affecting parsed geometry',
   assert.equal(parsed.segmentCount, 1);
 });
 
+
+test('ignores unsafe filament metadata and implausibly large declared layer counts', () => {
+  const parsed = parseGcodePreview([
+    '; filament used [g] = 999999999999999999999999999999',
+    '; filament used [mm] = 999999999999999999999999999999',
+    '; total layer number: 900000000',
+    'G90',
+    'G1 X0 Y0 Z0.2',
+    'G1 X10 Y0 E1',
+  ].join('\n'));
+  assert.equal(parsed.filamentGrams, null);
+  assert.equal(parsed.filamentMm, null);
+  assert.equal(parsed.layerCount, 1);
+  assert.equal(parsed.segmentCount, 1);
+});
+
+test('rejects duration metadata that overflows safe integer precision', () => {
+  assert.equal(parseDurationSeconds('999999999999999999999999 h'), null);
+  assert.equal(parseDurationSeconds('999999999999999999999999999'), null);
+  assert.equal(formatDuration(Number.MAX_VALUE), 'Não informado pelo OrcaSlicer');
+});
