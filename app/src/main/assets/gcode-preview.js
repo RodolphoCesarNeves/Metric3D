@@ -10,29 +10,6 @@ function parseSafeMetadataNumber(match) {
   return Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER ? value : null;
 }
 
-function parseSafeMetadataList(match) {
-  if (!match) return [];
-  return match[1].split(/[;,]/).map(value => {
-    const n = Number(value.trim());
-    return Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null;
-  });
-}
-
-function extractPerFilamentMetadata(header, unit) {
-  const values = [];
-  const expectedUnit = unit.toLowerCase();
-  const linePattern = /^\s*;\s*(?:total\s+)?filament used\s*\[([^\]]+)\]\s*[:=]\s*([^\r\n]+)$/i;
-  for (const line of header.split(/\r?\n/)) {
-    const match = line.match(linePattern);
-    if (!match || match[1].trim().toLowerCase() !== expectedUnit) continue;
-    for (const raw of match[2].split(/[;,]/)) {
-      const n = Number(raw.trim());
-      values.push(Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null);
-    }
-  }
-  return values;
-}
-
 export function parseDurationSeconds(value) {
   if (!value) return null;
   const s = String(value).trim();
@@ -130,8 +107,6 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   const declaredLayerCount = Number.isSafeInteger(parsedLayerCount) && parsedLayerCount >= 0 && parsedLayerCount <= MAX_DECLARED_LAYER_COUNT ? parsedLayerCount : 0;
   const filamentGrams = parseSafeMetadataNumber(gramsMatch);
   const filamentMm = parseSafeMetadataNumber(mmMatch);
-  const filamentGramsByTool = extractPerFilamentMetadata(header, 'g');
-  const filamentMmByTool = extractPerFilamentMetadata(header, 'mm');
   const layers = [[]];
   let x = 0, y = 0, z = 0, e = 0, tool = 0, absoluteXY = true, absoluteE = true, unit = 1;
   let offsetX = 0, offsetY = 0, offsetZ = 0;
@@ -229,8 +204,6 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     printTimeSeconds: timeMatch ? parseDurationSeconds(timeMatch[1]) : null,
     filamentGrams,
     filamentMm,
-    filamentGramsByTool,
-    filamentMmByTool,
     truncated, toolUsage, totalExtrusionMm,
   };
 }
