@@ -107,3 +107,18 @@ test('tracks relative extrusion independently for each tool and excludes retract
   assert.deepEqual(parsed.toolUsage, { 0: 3, 1: 3 });
   assert.equal(parsed.totalExtrusionMm, 6);
 });
+
+test('rejects invalid preview segment limits and accepts zero as a disabled preview', () => {
+  for (const limit of [-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => parseGcodePreview('G1 X1', limit), /maxSegments/);
+  }
+  const parsed = parseGcodePreview('G1 X1 Y1', 0);
+  assert.equal(parsed.segmentCount, 0);
+  assert.equal(parsed.truncated, true);
+});
+
+test('duration parser does not extract misleading numbers from arbitrary text', () => {
+  assert.equal(parseDurationSeconds('120'), 120);
+  assert.equal(parseDurationSeconds('about 120 seconds later'), null);
+  assert.equal(parseDurationSeconds('not available'), null);
+});
