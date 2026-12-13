@@ -89,3 +89,54 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     truncated: segmentCount >= maxSegments, toolUsage, totalExtrusionMm,
   };
 }
+
+
+/**
+ * Estimates filament mass and material cost.
+ * Slicer-reported grams take precedence over length-based estimation.
+ * Length conversion assumes a circular filament cross-section.
+ */
+export function estimateFilamentCost({
+  filamentGrams = null,
+  filamentMm = null,
+  density = 1.24,
+  diameterMm = 1.75,
+  pricePerKg = 0,
+  wastePercent = 0,
+} = {}) {
+  const finiteOrNull = value => value == null || value === '' ? null : Number(value);
+  const gramsInput = finiteOrNull(filamentGrams);
+  const lengthInput = finiteOrNull(filamentMm);
+  const rho = Number(density);
+  const diameter = Number(diameterMm);
+  const price = Number(pricePerKg);
+  const waste = Number(wastePercent);
+
+  for (const [name, value] of [['filamentGrams', gramsInput], ['filamentMm', lengthInput], ['density', rho], ['diameterMm', diameter], ['pricePerKg', price], ['wastePercent', waste]]) {
+    if (value !== null && !Number.isFinite(value)) throw new TypeError(name + ' must be a finite number');
+  }
+  if (gramsInput !== null && gramsInput < 0) throw new RangeError('filamentGrams cannot be negative');
+  if (lengthInput !== null && lengthInput < 0) throw new RangeError('filamentMm cannot be negative');
+  if (!(rho > 0)) throw new RangeError('density must be greater than zero');
+  if (!(diameter > 0)) throw new RangeError('diameterMm must be greater than zero');
+  if (price < 0) throw new RangeError('pricePerKg cannot be negative');
+  if (waste < 0 || waste > 500) throw new RangeError('wastePercent must be between 0 and 500');
+
+  const source = gramsInput > 0 ? 'slicer' : lengthInput > 0 ? 'length' : 'unavailable';
+  const baseGrams = source === 'slicer'
+    ? gramsInput
+    : source === 'length'
+      ? (lengthInput * Math.PI * (diameter / 2) ** 2 / 1000) * rho
+      : null;
+  const grams = baseGrams === null ? null : baseGrams * (1 + waste / 100);
+  const cost = grams === null || price === 0 ? null : grams * price / 1000;
+
+  return {
+    source,
+    baseGrams,
+    wasteGrams: grams === null ? null : grams - baseGrams,
+    grams,
+    kilograms: grams === null ? null : grams / 1000,
+    cost,
+  };
+}
