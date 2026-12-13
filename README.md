@@ -2,7 +2,7 @@
 
 Aplicativo para Android e Windows voltado à criação, edição, organização e preparação de modelos 3D para impressão FDM/FFF, com integração planejada e recursos específicos para a FlashForge AD5X.
 
-O Metric3D reúne um editor 3D baseado em Three.js, ferramentas de criação procedural, importação e exportação de modelos, leitura e visualização de G-code, estimativa de material/custo, integração opcional com serviços de IA, backend de reconstrução/fatiamento e comunicação LAN com a impressora.
+O Metric3D reúne um editor 3D baseado em Three.js, importação e exportação de modelos, estimativa geométrica de tempo/consumo/custo de filamento e comunicação LAN com a impressora. O escopo atual da interface foi simplificado para priorizar edição de modelos e estimativa de custos.
 
 > **Estado do projeto:** o repositório contém recursos implementados, fluxos experimentais e integrações que dependem de serviços externos configurados. Este README separa essas condições para não confundir funcionalidades disponíveis na interface com serviços já operacionais em qualquer instalação.
 
@@ -25,14 +25,11 @@ O Metric3D reúne um editor 3D baseado em Three.js, ferramentas de criação pro
 
 O Metric3D foi concebido para permitir que o usuário:
 
-1. importe modelos e os organize em uma mesa virtual;
-2. crie geometrias a partir de fotos, desenhos, formas e descrições;
-3. selecione, transforme e personalize peças;
-4. salve projetos e exporte malhas;
-5. envie um 3MF editado a um backend OrcaSlicer configurado para AD5X;
-6. examine camadas e trajetórias do G-code produzido;
-7. estime tempo, consumo e custo de filamento;
-8. envie um arquivo G-code à impressora pela rede local, quando o firmware e a rede permitirem.
+1. importe modelos STL, OBJ, 3MF e SCAD e organize-os na mesa virtual;
+2. selecione, transforme e personalize peças;
+3. salve projetos e exporte malhas;
+4. informe material e preço do filamento para obter estimativas geométricas de consumo, custo e tempo;
+5. envie um arquivo G-code compatível à impressora pela rede local, quando firmware e rede permitirem.
 
 O aplicativo Android preserva o identificador de pacote legado `com.rodolpho.ad5xstudio` para manter a compatibilidade de atualização das instalações anteriores. O nome apresentado ao usuário e os artefatos de build são Metric3D.
 
@@ -69,88 +66,22 @@ O aplicativo Android preserva o identificador de pacote legado `com.rodolpho.ad5
 
 A cor exibida no editor é uma informação visual do projeto. STL não armazena materiais/cores; para preservar informações de material, use 3MF ou outro formato compatível.
 
-### 3. Estúdio de criação 3D
+### 3. Estimativa de consumo e custo do projeto
 
-O estúdio possui três modos principais:
+A interface atual oferece uma calculadora vinculada ao modelo 3D carregado:
 
-- **Foto:** importar uma imagem, visualizar a referência, informar parâmetros/dimensões e iniciar o fluxo de reconstrução.
-- **Desenho:** desenhar/importar uma figura e convertê-la em geometria 3D.
-- **Do zero:** criar formas primitivas e composições manualmente.
+- seleção de material (PLA, PETG, ABS e TPU);
+- entrada de preço por quilograma em reais, aceitando formatos como `55,90`, `1.234,56` e `R$ 55,90`;
+- opção de chaveamento/troca de cores;
+- atualização automática ao importar/trocar o modelo ou alterar material, preço e chaveamento;
+- apresentação estimada de tempo, massa de filamento e custo em reais;
+- validação de preço/densidade e proteção contra resultados numéricos inválidos ou overflow.
 
-Ferramentas disponíveis incluem:
+**Limitação importante:** o cálculo atual usa volume geométrico da malha e fatores aproximados de consumo/tempo. Não executa fatiamento, não conhece paredes, preenchimento real, suportes, aceleração, velocidade, retrações ou trajetórias. Portanto, os números são apenas uma referência preliminar e não devem ser tratados como previsão do OrcaSlicer/FlashPrint. Para valores de produção, use o peso e o tempo fornecidos pelo fatiador.
 
-- formas primitivas e elementos gráficos como triângulo, retângulo, círculo, oval, quadrado, linha, seta, estrela, laço, esfera e cilindro;
-- inclusão de texto 3D;
-- importação de imagem como referência para desenho;
-- limpeza do quadro de desenho;
-- extrusão 3D da silhueta;
-- criação opcional de placa 2.5D;
-- inclusão de base e ajuste proporcional de altura;
-- geração procedural de modelo a partir de descrição textual;
-- geração de prompt e abertura do fluxo externo Nano Banana para referência visual.
+### Escopo removido da interface
 
-O gerador procedural local é uma aproximação geométrica. Ele não equivale a uma reconstrução fotogramétrica detalhada.
-
-### 4. IA e reconstrução de modelos
-
-Há integrações separadas, com configurações próprias:
-
-- **Gemini:** análise de imagem, aprimoramento de descrições/prompts e assistência no fluxo de criação. A chave é configurada pelo usuário.
-- **Wonder3D / worker Kaggle:** envio de imagens para um worker externo configurado por Web App do Google Apps Script. O fluxo faz upload em blocos, acompanha a fila e recebe o resultado de reconstrução.
-- **OpenAI + Blender:** endpoint de backend que interpreta imagem/descrição, produz um plano paramétrico de componentes e usa Blender para exportar STL ou GLB.
-- **ONNX local (experimental):** a interface permite selecionar encoder e decoder ONNX locais. A disponibilidade do modelo depende dos arquivos fornecidos pelo usuário e da compatibilidade dos modelos.
-
-Os serviços de IA não são incluídos nem ativados por uma chave fictícia. O usuário/administrador precisa configurar chaves, endpoints, worker e dependências válidas.
-
-### 5. Fatiamento para FlashForge AD5X
-
-O aplicativo possui interface para enviar o modelo editado ao backend de fatiamento e configurar:
-
-- altura de camada;
-- densidade de preenchimento;
-- ativação de suportes;
-- organização automática no fatiador.
-
-O backend usa **OrcaSlicer CLI** com perfis de máquina, processo e filamento fornecidos por configuração. O perfil de máquina é validado para Flashforge AD5X com bico de 0,4 mm. O resultado inclui o projeto/arquivo de saída e estatísticas extraídas do G-code.
-
-O fatiamento depende de um servidor com OrcaSlicer CLI e os três perfis corretamente instalados. A presença dos controles no app não significa que o motor esteja disponível no servidor.
-
-### 6. Visualização e análise de G-code
-
-- Importação de arquivo G-code.
-- Prévia da trajetória em vista superior 2D e vista inclinada 3D.
-- Navegação/seleção de camadas.
-- Exibição de quantidade de camadas (marcadores do arquivo e metadado total informado pelo fatiador) e segmentos.
-- Estatísticas de tempo e material quando presentes nos comentários do fatiador.
-- Distribuição de extrusão por ferramenta.
-- Identificação de ferramentas T0 a T3.
-- Estimativa de massa e custo de filamento.
-
-O parser de trajetória considera:
-
-- movimentos lineares G0/G1;
-- arcos G2/G3 no plano XY, com centro por I/J ou raio R;
-- arcos de círculo completo por I/J;
-- interpolação progressiva de Z em arcos helicoidais XY;
-- modos de coordenadas absolutas/relativas G90/G91;
-- extrusão absoluta/relativa M82/M83;
-- seleção de ferramenta T0..T3;
-- reset de coordenadas G92;
-- unidades G20 (polegadas) e G21 (milímetros);
-- linhas numeradas N... e remoção do sufixo de checksum `*n` para fins de visualização;
-- limite configurável de segmentos para evitar crescimento ilimitado da prévia.
-
-O parser não valida o checksum de transmissão. Ele apenas remove o sufixo para interpretar a linha. A prévia é uma ferramenta de inspeção visual e não substitui um validador de G-code do firmware/fatiador.
-
-### 7. Calculadora de filamento
-
-- Prioriza a massa real informada pelo fatiador, quando disponível.
-- Caso não haja massa, estima a massa a partir do comprimento extrudado.
-- Considera densidade, diâmetro do filamento, preço por kg e percentual de desperdício.
-- Calcula massa base, desperdício, massa final, quilogramas e custo estimado.
-- Valida entradas inválidas e evita apresentar custos quando os dados são insuficientes.
-
-As densidades iniciais disponíveis na interface incluem PLA, PETG, ABS e TPU. Os parâmetros podem ser ajustados pelo usuário. O cálculo por comprimento assume seção transversal circular e densidade uniforme; portanto é uma estimativa, não uma medição.
+As telas e ações antigas de criação/geração 3D por foto, desenho, geração por IA/ONNX, guia PDF e fatiamento integrado foram retiradas da interface principal. O código auxiliar ou documentação histórica que ainda exista no repositório não significa que esses fluxos estejam disponíveis no aplicativo atual.
 
 ### 8. Comunicação com a FlashForge AD5X
 
