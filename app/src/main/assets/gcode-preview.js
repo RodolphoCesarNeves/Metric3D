@@ -7,10 +7,10 @@ export function parseDurationSeconds(value) {
   const s = String(value).trim();
   const clock = s.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
   if (clock) return Number(clock[1] || 0) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
-  const h = s.match(/(\d+(?:\.\d+)?)\s*h/i);
-  const m = s.match(/(\d+(?:\.\d+)?)\s*m/i);
-  const sec = s.match(/(\d+(?:\.\d+)?)\s*s/i);
-  if (h || m || sec) return Math.round(Number(h?.[1] || 0) * 3600 + Number(m?.[1] || 0) * 60 + Number(sec?.[1] || 0));
+  const parts = s.match(/^(?:(\d+(?:\.\d+)?)\s*h)?\s*(?:(\d+(?:\.\d+)?)\s*m)?\s*(?:(\d+(?:\.\d+)?)\s*s)?$/i);
+  if (parts && (parts[1] !== undefined || parts[2] !== undefined || parts[3] !== undefined)) {
+    return Math.round(Number(parts[1] || 0) * 3600 + Number(parts[2] || 0) * 60 + Number(parts[3] || 0));
+  }
   const raw = s.match(/^\d+(?:\.\d+)?$/);
   return raw && Number(s) > 0 ? Math.round(Number(s)) : null;
 }
