@@ -150,10 +150,10 @@ test('listener do controle de camadas G-code é opcional quando a tela foi remov
 });
 
 test('chaveamento de cores nunca reduz consumo, custo ou tempo estimados', () => {
-  const start = html.indexOf('function estimateProjectCost');
-  const end = html.indexOf('costPrice.addEventListener', start);
+  const start = html.indexOf('function calculateProjectEstimate');
+  const end = html.indexOf('function estimateProjectCost', start);
   const source = html.slice(start, end);
-  assert.ok(source.includes('const colorFactor=costColorSwitch.checked?1.12:1'));
+  assert.ok(source.includes('colorSwitch?1.12:1'));
   assert.ok(source.includes('grams=volumeMm3/1000*density*0.28*colorFactor'));
   assert.ok(source.includes('cost=grams/1000*price'));
   assert.ok(source.includes('hours=volumeMm3*0.28*colorFactor/36000*TIME_CALIBRATION_FACTOR'));
