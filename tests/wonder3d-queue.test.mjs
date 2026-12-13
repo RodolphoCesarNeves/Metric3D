@@ -56,16 +56,7 @@ test('Android grava a chave no Keystore, envia blocos e acompanha o resultado GL
   assert.match(kotlin, /"workerStatus"/);
 });
 
-test('tela oferece envio Wonder3D e mantém o ID da tarefa para retomada', () => {
-  assert.match(html, /Gerar malha 3D com Kaggle/);
-  assert.match(html, /id="wonder3dUrl"[^>]*value="https:\/\/script\.google\.com\/macros\/s\//);
-  assert.match(html, /onWonder3dConfigSaved=\(url\)=>[\s\S]*Android\.checkWonder3dWorker\(\)/);
-  assert.match(html, /id="wonder3dFormat"><option value="stl" selected/);
-  assert.match(html, /localStorage\.setItem\('ad5x_wonder3d_job'/);
-  assert.match(html, /window\.pollWonder3dJob/);
-  assert.match(html, /window\.onWonder3dResult/);
-  assert.match(html, /onLarge3mfJobQueued/);
-  assert.match(html, /Verificar worker/);
-  assert.match(html, /window\.onWonder3dWorkerStatus/);
-  assert.match(html, /Retomando tarefa guardada/);
+test('interface Wonder3D foi removida junto com o estúdio de criação 3D', () => {
+  assert.doesNotMatch(html, /Gerar malha 3D com Kaggle/);
+  assert.doesNotMatch(html, /id="wonder3dUrl"/);
 });
