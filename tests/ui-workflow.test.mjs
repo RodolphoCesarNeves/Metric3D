@@ -175,3 +175,24 @@ test('alterações de escala atualizam novamente os indicadores do projeto', () 
 test('tempo estimado aplica fator de calibração explícito de três vezes', () => {
   assert.ok(html.includes('const TIME_CALIBRATION_FACTOR=3'));
 });
+
+test('estimativa pura garante aumento de 12% ao ativar troca de cores e não altera o preço unitário', () => {
+  const start=html.indexOf('function calculateProjectEstimate');
+  const end=html.indexOf('function estimateProjectCost',start);
+  assert.ok(start>=0&&end>start,'função pura de cálculo não encontrada');
+  const calculate=vm.runInNewContext('('+html.slice(start,end).trim().replace(/;$/,'')+')');
+  const normal=calculate(100000,1.27,80,false),multi=calculate(100000,1.27,80,true);
+  assert.ok(multi.grams>normal.grams);
+  assert.ok(multi.cost>normal.cost);
+  assert.ok(multi.hours>normal.hours);
+  assert.equal(multi.grams/normal.grams,1.12);
+  assert.equal(multi.cost/normal.cost,1.12);
+  assert.equal(multi.hours/normal.hours,1.12);
+});
+test('estimativa soma cada malha individualmente e usa a densidade e preço selecionados', () => {
+  const start=html.indexOf('function estimateProjectCost'),end=html.indexOf('costPrice.addEventListener',start);
+  const source=html.slice(start,end);
+  assert.ok(source.includes('for(const mesh of meshes(root))'), 'cálculo não percorre todas as malhas da raiz do projeto');
+  assert.ok(source.includes('volumeMm3+=Math.abs(meshVolumeMm3)'), 'volume de cada malha não é somado');
+  assert.ok(source.includes('calculateProjectEstimate(volumeMm3,density,price,costColorSwitch.checked)'), 'valores ativos do material/preço/chaveamento não são usados');
+});
