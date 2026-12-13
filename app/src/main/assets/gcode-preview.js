@@ -122,9 +122,10 @@ export function parseGcodePreview(text, maxSegments = 120000) {
       continue;
     }
     const code = line.split(';', 1)[0].trim();
-    const motion = code.match(/^G0?([0-3])\b/i);
+    const motion = code.match(/^G\s*(\d+)\b/i);
     if (!motion) continue;
     const motionCode = Number(motion[1]);
+    if (![0, 1, 2, 3].includes(motionCode)) continue;
     const values = {};
     for (const m of code.matchAll(/([XYZEFIJR])\s*(-?(?:\d+\.?\d*|\.\d+))/gi)) values[m[1].toUpperCase()] = Number(m[2]);
     const nx = values.X === undefined ? x : (absoluteXY ? values.X * unit + offsetX : x + values.X * unit);
