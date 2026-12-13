@@ -93,3 +93,17 @@ test('rounds duration before splitting hours, minutes and seconds', () => {
   assert.equal(formatDuration(3599.9), '1 h 0 min');
   assert.equal(formatDuration(59.9), '1 min 0 s');
 });
+
+test('marks G-code preview truncated only when additional drawable segments are omitted', () => {
+  const gcode = 'G90\nG1 X10 Y0\nG1 X20 Y0\n';
+  assert.equal(parseGcodePreview(gcode, 2).truncated, false);
+  const limited = parseGcodePreview(gcode, 1);
+  assert.equal(limited.truncated, true);
+  assert.equal(limited.segmentCount, 1);
+});
+
+test('tracks relative extrusion independently for each tool and excludes retractions', () => {
+  const parsed = parseGcodePreview('G90\nM83\nT0\nG1 X10 E2\nG1 X11 E-1\nT1\nG1 X20 E3\nT0\nG1 X30 E1\n');
+  assert.deepEqual(parsed.toolUsage, { 0: 3, 1: 3 });
+  assert.equal(parsed.totalExtrusionMm, 6);
+});
