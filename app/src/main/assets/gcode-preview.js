@@ -20,10 +20,15 @@ function parseSafeMetadataList(match) {
 
 function extractPerFilamentMetadata(header, unit) {
   const values = [];
-  const linePattern = /^\s*;\s*(?:total\s+)?filament used\s*\[(g|mm)\]\s*[:=]\s*([^\r\n]+)/i;
+  const expectedUnit = unit.toLowerCase();
+  const linePattern = /^\s*;\s*(?:total\s+)?filament used\s*\[([^\]]+)\]\s*[:=]\s*([^\r\n]+)$/i;
   for (const line of header.split(/\r?\n/)) {
     const match = line.match(linePattern);
-    if (match && match[1].toLowerCase() === unit.toLowerCase()) values.push(...parseSafeMetadataList([match[0], match[2]]));
+    if (!match || match[1].trim().toLowerCase() !== expectedUnit) continue;
+    for (const raw of match[2].split(/[;,]/)) {
+      const n = Number(raw.trim());
+      values.push(Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null);
+    }
   }
   return values;
 }
