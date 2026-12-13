@@ -1,5 +1,3 @@
-import { unzipSync } from 'three/addons/libs/fflate.module.js';
-
 const textDecoder = new TextDecoder();
 const asText = bytes => textDecoder.decode(bytes);
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -20,11 +18,7 @@ const readJson = (archive, path) => {
  * Configuration and first-layer measurements are deliberately not promoted
  * to full-slice time/material estimates: those require sliced G-code metadata.
  */
-export function parse3MFProjectMetadata(arrayBuffer) {
-  let archive;
-  try { archive = unzipSync(new Uint8Array(arrayBuffer)); }
-  catch (error) { throw new Error('Pacote 3MF inválido ou corrompido: ' + error.message); }
-
+export function parse3MFProjectMetadataEntries(archive) {
   const modelBytes = archive['3D/3dmodel.model'];
   if (!modelBytes) throw new Error('Pacote 3MF sem 3D/3dmodel.model.');
   const settings = readJson(archive, 'Metadata/project_settings.config') || {};
@@ -102,4 +96,12 @@ export function parse3MFProjectMetadata(arrayBuffer) {
     filamentGrams: null,
     note: 'Configurações do projeto; tempo total e consumo efetivo só ficam disponíveis após fatiamento (G-code ou metadados de fatiagem).',
   };
+}
+
+export function parse3MFProjectMetadata(arrayBuffer, unzip) {
+  if (typeof unzip !== 'function') throw new TypeError('A função de descompactação ZIP é obrigatória.');
+  let archive;
+  try { archive = unzip(new Uint8Array(arrayBuffer)); }
+  catch (error) { throw new Error('Pacote 3MF inválido ou corrompido: ' + error.message); }
+  return parse3MFProjectMetadataEntries(archive);
 }
