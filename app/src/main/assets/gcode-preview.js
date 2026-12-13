@@ -224,6 +224,8 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     printTimeSeconds: timeMatch ? parseDurationSeconds(timeMatch[1]) : null,
     filamentGrams,
     filamentMm,
+    filamentGramsByTool,
+    filamentMmByTool,
     truncated, toolUsage, totalExtrusionMm,
   };
 }
