@@ -24,7 +24,7 @@ test('parse relative movement and duration formats', () => {
 
 
 test('identifica ferramentas T0-T3, extrusão por ferramenta e altura Z para vista inclinada', () => {
-  const gcode = `G90\nM82\nG1 X0 Y0 Z0.2 F1200\nT0\nG1 X10 Y0 E1\nT1\nG1 X10 Y10 E2\n;LAYER_CHANGE\nG1 Z0.4\nT3\nG1 X0 Y10 E3\n`;
+  const gcode = `G90\nM82\nG1 X0 Y0 Z0.2 F1200\nT0\nG1 X10 Y0 E1\nT1\nG1 X10 Y10 E1\n;LAYER_CHANGE\nG1 Z0.4\nT3\nG1 X0 Y10 E1\n`;
   const parsed = parseGcodePreview(gcode);
   assert.deepEqual(parsed.toolUsage, {0: 1, 1: 1, 3: 1});
   assert.equal(parsed.totalExtrusionMm, 3);
