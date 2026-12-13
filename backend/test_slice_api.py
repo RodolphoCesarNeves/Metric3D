@@ -42,7 +42,7 @@ def test_slice_endpoint_runs_cli_and_returns_gcode(tmp_path, monkeypatch):
     payload = response.json()
     assert payload['engine'] == 'OrcaSlicer CLI'
     assert payload['printer_profile'] == 'Flashforge AD5X 0.4 nozzle'
-    gcode = client.get(payload['download_url'])
+    gcode = client.get(payload['download_url'], headers={'Authorization': 'Bearer test-token-that-is-longer-than-32-characters'})
     assert gcode.status_code == 200
     assert b'G28' in gcode.content
     assert payload['sliced_3mf_url']
