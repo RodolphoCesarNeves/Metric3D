@@ -58,3 +58,13 @@ test('parser de preço BRL interpreta separadores brasileiros e decimais', () =>
   assert.ok(Number.isNaN(parse('12,3,4')));
   assert.equal(parse('R$ 55,90'), 55.9);
 });
+
+test('estimativa soma volumes absolutos por malha para evitar cancelamento entre peças', () => {
+  const start = html.indexOf('function estimateProjectCost');
+  const end = html.indexOf('costPrice.addEventListener', start);
+  assert.ok(start >= 0 && end > start, 'função de estimativa não encontrada');
+  const source = html.slice(start, end);
+  assert.ok(source.includes('let meshVolumeMm3=0'), 'volume individual por malha ausente');
+  assert.ok(source.includes('volumeMm3+=Math.abs(meshVolumeMm3)'), 'volume absoluto de cada malha não é acumulado');
+  assert.ok(!source.includes('volumeMm3=Math.abs(volumeMm3)'), 'normalização após somar malhas pode cancelar peças com orientação oposta');
+});
