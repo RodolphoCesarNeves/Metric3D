@@ -179,7 +179,7 @@ test('accepts numbered G-code commands with trailing checksums', () => {
     'N4 G1 X10 Y0 E1*42',
     'N5 T1*7',
     'N6 G1 X10 Y10 E2*19',
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(parsed.segmentCount, 2);
   assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 10, maxY: 10 });
   assert.equal(parsed.totalExtrusionMm, 2);
@@ -193,7 +193,7 @@ test('accepts numbered layer markers and G92 coordinate resets', () => {
     ';LAYER_CHANGE',
     'N3 G92 X0 Y0*23',
     'N4 G1 X5 Y5*19',
-  ].join('\\n'));
+  ].join('\n'));
   assert.equal(parsed.segmentCount, 2);
   assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 15, maxY: 15 });
 });
