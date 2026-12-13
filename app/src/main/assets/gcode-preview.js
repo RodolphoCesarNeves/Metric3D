@@ -87,7 +87,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   const header = String(text).slice(0, 250000);
   const timeMatch = header.match(META_TIME);
   const gramsMatch = header.match(META_GRAMS);
-  const mmMatch = header.match(META_MM);
+  const mmMatch = header.match(META_MM);\n  const layersMatch = header.match(META_LAYERS);\n  const declaredLayerCount = layersMatch ? Number(layersMatch[1]) : 0;
   const layers = [[]];
   let x = 0, y = 0, z = 0, e = 0, tool = 0, absoluteXY = true, absoluteE = true, unit = 1;
   let offsetX = 0, offsetY = 0, offsetZ = 0;
@@ -180,7 +180,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   while (layers.length > 1 && !layers[layers.length - 1].length) layers.pop();
   const markerCount = (String(text).match(/^;\s*LAYER_CHANGE\b/gim) || []).length;
   return {
-    layers, layerCount: Math.max(layers.length, markerCount || 0), segmentCount,
+    layers, layerCount: Math.max(layers.length, markerCount || 0, declaredLayerCount), segmentCount,
     bounds: Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null,
     printTimeSeconds: timeMatch ? parseDurationSeconds(timeMatch[1]) : null,
     filamentGrams: gramsMatch ? Number(gramsMatch[1]) : null,
