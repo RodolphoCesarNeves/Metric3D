@@ -78,3 +78,11 @@ test('estimativa calcula volume em coordenadas relativas para modelos deslocados
   assert.ok(source.includes('.applyMatrix4(mesh.matrixWorld).sub(origin)'), 'vértices não são transladados para coordenadas relativas');
   assert.ok(source.includes('a.dot(b.clone().cross(c))/6'), 'fórmula de volume tetraédrico ausente');
 });
+
+test('estimativa ignora malhas vazias ou sem triângulos antes de acessar índices', () => {
+  const start = html.indexOf('function estimateProjectCost');
+  const end = html.indexOf('costPrice.addEventListener', start);
+  assert.ok(start >= 0 && end > start, 'função de estimativa não encontrada');
+  const source = html.slice(start, end);
+  assert.ok(source.includes('if(count<3)continue;'), 'malhas sem triângulos não são ignoradas antes de ler o primeiro índice');
+});
