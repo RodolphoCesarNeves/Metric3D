@@ -97,7 +97,9 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   let segmentCount = 0, layerMarkers = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, truncated = false;
   const lines = String(text).split(/\r?\n/);
   for (const rawLine of lines) {
-    const line = rawLine.trim();
+    // Muitos firmwares exportam linhas numeradas com checksum: N123 G1 X...*45.
+    // O preview não valida o checksum; remove apenas o enquadramento serial.
+    const line = rawLine.trim().replace(/^N\\d+\\s*/i, '').replace(/\\*\\s*-?\\d+\\s*$/, '').trim();
     if (/^;\s*LAYER_CHANGE\b/i.test(line)) {
       layerMarkers++;
       if (layers[layers.length - 1].length) layers.push([]);
