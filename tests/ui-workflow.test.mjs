@@ -96,3 +96,15 @@ test('estimativa reutiliza vetor temporário para evitar alocação por triângu
   assert.ok(source.includes('cross.crossVectors(b,c)'), 'produto vetorial não reutiliza o vetor temporário');
   assert.ok(!source.includes('b.clone().cross(c)'), 'alocação de vetor por triângulo ainda presente');
 });
+
+test('restauração de configurações não falha quando campos antigos foram removidos da interface', () => {
+  const start = html.indexOf('function setInputValueIfPresent');
+  const end = html.indexOf('window._wonder3dPollTimer', start);
+  assert.ok(start >= 0 && end > start, 'helper e rotina de restauração não encontrados');
+  const source = html.slice(start, end);
+  assert.ok(source.includes("if(input)input.value=value"), 'escrita em campo ausente não é protegida');
+  for (const id of ['wonder3dUrl','wonder3dSecret','geminiApiKey','backendApiToken']) {
+    assert.ok(source.includes("setInputValueIfPresent('"+id+"'"), 'campo legado não usa escrita segura: '+id);
+  }
+  assert.ok(!source.includes("getElementById('wonder3dUrl').value"), 'restauração ainda acessa diretamente campo removido');
+});
