@@ -178,7 +178,7 @@ test('accepts numbered G-code commands with trailing checksums', () => {
     'N3 G1 X0 Y0 Z0.2 F1200*91',
     'N4 G1 X10 Y0 E1*42',
     'N5 T1*7',
-    'N6 G1 X10 Y10 E2*19',
+    'N6 G1 X10 Y10 E1*19',
   ].join('\n'));
   assert.equal(parsed.segmentCount, 2);
   assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 10, maxY: 10 });
