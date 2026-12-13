@@ -108,3 +108,12 @@ test('restauração de configurações não falha quando campos antigos foram re
   }
   assert.ok(!source.includes("getElementById('wonder3dUrl').value"), 'restauração ainda acessa diretamente campo removido');
 });
+
+test('inicialização não escreve endpoint salvo em campo Wonder3D removido', () => {
+  const start = html.indexOf("try{const url=Android.getWonder3dEndpoint()");
+  const end = html.indexOf("window.loadModelFile", start);
+  assert.ok(start >= 0 && end > start, 'bloco de recuperação automática do endpoint não encontrado');
+  const source = html.slice(start, end);
+  assert.ok(source.includes("setInputValueIfPresent('wonder3dUrl',url)"), 'endpoint salvo não usa setter tolerante a campos ausentes');
+  assert.ok(!source.includes("getElementById('wonder3dUrl').value=url"), 'a inicialização ainda grava diretamente em campo removido');
+});
