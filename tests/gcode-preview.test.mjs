@@ -150,3 +150,22 @@ test('supports radius-defined G2/G3 arcs and applies preview segment limits to g
   assert.equal(limited.segmentCount, 5);
   assert.equal(limited.truncated, true);
 });
+
+test('interpolates Z progressively along helical G2/G3 arcs', () => {
+  const parsed = parseGcodePreview('G90\\nG1 X10 Y0 Z0.2\\nG3 X0 Y10 Z0.4 I-10 J0 E2\\n');
+  const arcSegments = parsed.layers[0];
+  assert.ok(arcSegments.length > 10);
+  assert.ok(arcSegments[0][5] > 0.2);
+  assert.ok(arcSegments[0][5] < 0.4);
+  assert.ok(Math.abs(arcSegments.at(-1)[5] - 0.4) < 1e-10);
+  assert.ok(arcSegments.every(segment => segment[5] >= 0.2 && segment[5] <= 0.4));
+});
+
+test('renders full-circle arcs with I/J offsets and keeps the endpoint at the start', () => {
+  const parsed = parseGcodePreview('G90\\nG1 X10 Y0\\nG3 I-10 J0\\n');
+  assert.ok(parsed.segmentCount >= 36);
+  assert.deepEqual(parsed.bounds, { minX: -10, minY: -10, maxX: 10, maxY: 10 });
+  const last = parsed.layers[0].at(-1);
+  assert.ok(Math.abs(last[2] - 10) < 1e-8);
+  assert.ok(Math.abs(last[3]) < 1e-8);
+});
