@@ -17,7 +17,8 @@ export function parseDurationSeconds(value) {
 
 export function formatDuration(seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return 'Não informado pelo OrcaSlicer';
-  const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = Math.round(seconds % 60);
+  const totalSeconds = Math.round(seconds);
+  const h = Math.floor(totalSeconds / 3600), m = Math.floor((totalSeconds % 3600) / 60), s = totalSeconds % 60;
   return h ? `${h} h ${m} min` : m ? `${m} min ${s} s` : `${s} s`;
 }
 
@@ -48,7 +49,14 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     if (/^M82\b/i.test(line)) { absoluteE = true; continue; }
     if (/^M83\b/i.test(line)) { absoluteE = false; continue; }
     if (/^G92\b/i.test(line)) {
-      const em = line.match(/(?:^|\s)E(-?[\d.]+)/i); if (em) { e = Number(em[1]); extruderE.set(tool, e); }
+      for (const match of line.matchAll(/(?:^|\s)([XYZE])\s*(-?(?:\d+\.?\d*|\.\d+))/gi)) {
+        const axis = match[1].toUpperCase();
+        const value = Number(match[2]) * unit;
+        if (axis === 'X') x = value;
+        else if (axis === 'Y') y = value;
+        else if (axis === 'Z') z = value;
+        else { e = value; extruderE.set(tool, value); }
+      }
       continue;
     }
     const code = line.split(';', 1)[0].trim();
@@ -65,10 +73,11 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     let extruding = false;
     if (values.E !== undefined) {
       const previousE = absoluteE ? (extruderE.has(tool) ? extruderE.get(tool) : 0) : e;
-      const nextE = absoluteE ? values.E : previousE + values.E;
+      const eValue = values.E * unit;
+      const nextE = absoluteE ? eValue : previousE + eValue;
       extruding = nextE > previousE + 0.00001;
       if (extruding) {
-        const delta = absoluteE ? nextE - previousE : values.E;
+        const delta = absoluteE ? nextE - previousE : eValue;
         if (delta > 0) { totalExtrusionMm += delta; toolUsage[tool] = (toolUsage[tool] || 0) + delta; }
       }
       e = nextE;
