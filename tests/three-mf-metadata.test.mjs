@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { zipSync, strToU8 } from 'three/addons/libs/fflate.module.js';
-import { parse3MFProjectMetadata } from '../app/src/main/assets/three-mf-metadata.js';
+import { parse3MFProjectMetadataEntries, parse3MFProjectMetadata } from '../app/src/main/assets/three-mf-metadata.js';
+const strToU8 = value => new TextEncoder().encode(value);
 
 function fixture(settings = {}, plates = []) {
   const files = {
@@ -11,11 +11,11 @@ function fixture(settings = {}, plates = []) {
   for (const [index, plate] of plates.entries()) {
     files[`Metadata/plate_${index + 1}.json`] = strToU8(JSON.stringify(plate));
   }
-  return zipSync(files).buffer;
+  return files;
 }
 
 test('reads project profiles, filament slots and multi-plate layout without inventing slice totals', () => {
-  const parsed = parse3MFProjectMetadata(fixture({
+  const parsed = parse3MFProjectMetadataEntries(fixture({
     printer_model: 'Flashforge AD5X',
     printer_settings_id: 'AD5X 0.4 nozzle',
     print_settings_id: '0.20mm Standard',
@@ -51,7 +51,7 @@ test('reads project profiles, filament slots and multi-plate layout without inve
 });
 
 test('handles projects without slicer settings or plate previews', () => {
-  const parsed = parse3MFProjectMetadata(fixture());
+  const parsed = parse3MFProjectMetadataEntries(fixture());
   assert.equal(parsed.plateCount, 0);
   assert.deepEqual(parsed.filaments, []);
   assert.equal(parsed.profile.layerHeightMm, null);
