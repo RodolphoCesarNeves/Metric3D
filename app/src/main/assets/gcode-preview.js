@@ -33,7 +33,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   const extruderE = new Map();
   const toolUsage = {};
   let totalExtrusionMm = 0;
-  let segmentCount = 0, layerMarkers = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let segmentCount = 0, layerMarkers = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, truncated = false;
   const lines = String(text).split(/\r?\n/);
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -88,6 +88,8 @@ export function parseGcodePreview(text, maxSegments = 120000) {
       if (segmentCount < maxSegments) {
         layers[layers.length - 1].push([x, y, nx, ny, extruding ? 1 : 0, z, tool]);
         segmentCount++;
+      } else {
+        truncated = true;
       }
       minX = Math.min(minX, x, nx); maxX = Math.max(maxX, x, nx);
       minY = Math.min(minY, y, ny); maxY = Math.max(maxY, y, ny);
@@ -102,7 +104,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     printTimeSeconds: timeMatch ? parseDurationSeconds(timeMatch[1]) : null,
     filamentGrams: gramsMatch ? Number(gramsMatch[1]) : null,
     filamentMm: mmMatch ? Number(mmMatch[1]) : null,
-    truncated: segmentCount >= maxSegments, toolUsage, totalExtrusionMm,
+    truncated, toolUsage, totalExtrusionMm,
   };
 }
 
