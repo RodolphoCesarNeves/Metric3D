@@ -39,9 +39,10 @@ test('estimativa recalcula ao importar modelo e ao alterar material, preço ou c
 });
 
 test('parser de preço BRL interpreta separadores brasileiros e decimais', () => {
-  const match = html.match(/function parseBrlPrice\(value\)\{[^}]+\}/);
-  assert.ok(match, 'função parseBrlPrice não encontrada');
-  const parse = vm.runInNewContext('(' + match[0].replace(/^function parseBrlPrice/, 'function') + ')');
+  const start = html.indexOf('function parseBrlPrice');
+  const end = html.indexOf('\\nfunction formatBrlInput', start);
+  assert.ok(start >= 0 && end > start, 'função parseBrlPrice não encontrada');
+  const parse = vm.runInNewContext('(' + html.slice(start, end) + ')');
   assert.equal(parse('55,90'), 55.9);
   assert.equal(parse('1.234,56'), 1234.56);
   assert.equal(parse('1.234'), 1234);
