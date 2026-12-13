@@ -28,6 +28,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   const mmMatch = header.match(META_MM);
   const layers = [[]];
   let x = 0, y = 0, z = 0, e = 0, tool = 0, absoluteXY = true, absoluteE = true, unit = 1;
+  const extruderE = new Map();
   const toolUsage = {};
   let totalExtrusionMm = 0;
   let segmentCount = 0, layerMarkers = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -39,7 +40,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
       if (layers[layers.length - 1].length) layers.push([]);
       continue;
     }
-    const toolMatch = line.match(/^T(\d+)\b/i); if (toolMatch) { tool = Number(toolMatch[1]); continue; }
+    const toolMatch = line.match(/^T(\d+)\b/i); if (toolMatch) { tool = Number(toolMatch[1]); e = extruderE.get(tool) ?? 0; continue; }
     if (/^G20\b/i.test(line)) { unit = 25.4; continue; }
     if (/^G21\b/i.test(line)) { unit = 1; continue; }
     if (/^G90\b/i.test(line)) { absoluteXY = true; continue; }
@@ -47,7 +48,7 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     if (/^M82\b/i.test(line)) { absoluteE = true; continue; }
     if (/^M83\b/i.test(line)) { absoluteE = false; continue; }
     if (/^G92\b/i.test(line)) {
-      const em = line.match(/(?:^|\s)E(-?[\d.]+)/i); if (em) e = Number(em[1]);
+      const em = line.match(/(?:^|\s)E(-?[\d.]+)/i); if (em) { e = Number(em[1]); extruderE.set(tool, e); }
       continue;
     }
     const code = line.split(';', 1)[0].trim();
@@ -63,10 +64,15 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     }
     let extruding = false;
     if (values.E !== undefined) {
-      const nextE = absoluteE ? values.E : e + values.E;
-      extruding = nextE > e + 0.00001;
-      if (extruding) { const delta = absoluteE ? nextE - e : values.E; if (delta > 0) { totalExtrusionMm += delta; toolUsage[tool] = (toolUsage[tool] || 0) + delta; } }
+      const previousE = absoluteE ? (extruderE.get(tool) ?? e) : e;
+      const nextE = absoluteE ? values.E : previousE + values.E;
+      extruding = nextE > previousE + 0.00001;
+      if (extruding) {
+        const delta = absoluteE ? nextE - previousE : values.E;
+        if (delta > 0) { totalExtrusionMm += delta; toolUsage[tool] = (toolUsage[tool] || 0) + delta; }
+      }
       e = nextE;
+      extruderE.set(tool, nextE);
     }
     if ((values.X !== undefined || values.Y !== undefined) && (Math.abs(nx - x) > 0.0001 || Math.abs(ny - y) > 0.0001)) {
       if (segmentCount < maxSegments) {
