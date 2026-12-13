@@ -204,3 +204,10 @@ test('uses OrcaSlicer declared layer count when layer markers are absent', () =>
   assert.equal(parsed.layerCount, 128);
   assert.equal(parsed.layers.length, 1);
 });
+test('ignores unsafe OrcaSlicer layer counts without affecting parsed geometry', () => {
+  const parsed = parseGcodePreview('; total layer number: 999999999999999999999999999999\\nG90\\nG1 X0 Y0 Z0.2\\nG1 X10 Y0 E1\\n');
+  assert.equal(parsed.layerCount, 1);
+  assert.equal(parsed.layers.length, 1);
+  assert.equal(parsed.segmentCount, 1);
+});
+
