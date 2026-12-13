@@ -76,7 +76,7 @@ test('estimativa calcula volume em coordenadas relativas para modelos deslocados
   const source = html.slice(start, end);
   assert.ok(source.includes('origin=new THREE.Vector3()'), 'origem local para estabilizar coordenadas ausente');
   assert.ok(source.includes('.applyMatrix4(mesh.matrixWorld).sub(origin)'), 'vértices não são transladados para coordenadas relativas');
-  assert.ok(source.includes('a.dot(b.clone().cross(c))/6'), 'fórmula de volume tetraédrico ausente');
+  assert.ok(source.includes('a.dot(cross.crossVectors(b,c))/6'), 'fórmula de volume tetraédrico ausente');
 });
 
 test('estimativa ignora malhas vazias ou sem triângulos antes de acessar índices', () => {
