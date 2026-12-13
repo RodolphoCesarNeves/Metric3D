@@ -19,9 +19,12 @@ function parseSafeMetadataList(match) {
 }
 
 function extractPerFilamentMetadata(header, unit) {
-  const pattern = new RegExp('^\\\\s*;\\\\s*(?:total\\\\s+)?filament used\\\\s*\\\\[' + unit + '\\\\]\\\\s*[:=]\\\\s*([^\\\\r\\\\n]+)', 'gim');
   const values = [];
-  for (const match of header.matchAll(pattern)) values.push(...parseSafeMetadataList(match));
+  const linePattern = /^\\s*;\\s*(?:total\\s+)?filament used\\s*\\[(g|mm)\\]\\s*[:=]\\s*([^\\r\\n]+)/i;
+  for (const line of header.split(/\\r?\\n/)) {
+    const match = line.match(linePattern);
+    if (match && match[1].toLowerCase() === unit.toLowerCase()) values.push(...parseSafeMetadataList([match[0], match[2]]));
+  }
   return values;
 }
 
