@@ -11,8 +11,8 @@ export function parseDurationSeconds(value) {
   const m = s.match(/(\d+(?:\.\d+)?)\s*m/i);
   const sec = s.match(/(\d+(?:\.\d+)?)\s*s/i);
   if (h || m || sec) return Math.round(Number(h?.[1] || 0) * 3600 + Number(m?.[1] || 0) * 60 + Number(sec?.[1] || 0));
-  const raw = Number(s.replace(/[^0-9.]/g, ''));
-  return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : null;
+  const raw = s.match(/^\d+(?:\.\d+)?$/);
+  return raw && Number(s) > 0 ? Math.round(Number(s)) : null;
 }
 
 export function formatDuration(seconds) {
@@ -23,6 +23,9 @@ export function formatDuration(seconds) {
 }
 
 export function parseGcodePreview(text, maxSegments = 120000) {
+  if (!Number.isSafeInteger(maxSegments) || maxSegments < 0) {
+    throw new RangeError('maxSegments must be a non-negative safe integer');
+  }
   const header = String(text).slice(0, 250000);
   const timeMatch = header.match(META_TIME);
   const gramsMatch = header.match(META_GRAMS);
