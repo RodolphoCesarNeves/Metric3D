@@ -509,4 +509,4 @@ Os testes automatizados validam lógica, contratos e build de software. Eles nã
 
 - **G-code:** suporte a G2/G3 com centros I/J ou raio R, círculos completos e interpolação de Z em arcos helicoidais.
 - **G-code:** parser com ferramentas independentes, retrações, G20/G21, G90/G91, M82/M83, G92 e limites de segmentos.
-- **Próxima melhoria:** suporte a comandos numerados com checksum de linha para tornar a prévia compatível com mais exportações de firmware.
+- **Compatibilidade adicional:** suporte a linhas numeradas e remoção do sufixo de checksum para leitura da prévia (sem validação criptográfica do checksum).
