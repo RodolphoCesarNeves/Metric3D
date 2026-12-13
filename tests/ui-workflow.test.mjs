@@ -138,3 +138,13 @@ test('startup skips legacy backend URL field when it was removed from the UI', (
   assert.ok(source.includes('if(!input)return;'), 'initializer does not exit when the legacy field is absent');
   assert.ok(source.indexOf('if(!input)return;') < source.indexOf('input.value='), 'field is accessed before the null guard');
 });
+
+test('listeners diretos não são registrados em elementos ausentes do HTML', () => {
+  const ids = new Set([...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(m => m[1]));
+  const calls = [...html.matchAll(/document\\.getElementById\\((['"])([^'"]+)\\1\\)\\.addEventListener/g)];
+  const missing = calls.map(m => m[2]).filter(id => !ids.has(id));
+  assert.deepEqual(missing, [], 'addEventListener em elementos ausentes: ' + missing.join(', '));
+});
+test('listener do controle de camadas G-code é opcional quando a tela foi removida', () => {
+  assert.ok(html.includes("document.getElementById('gcodeLayerRange')?.addEventListener('input',renderGcodePreview)"));
+});
