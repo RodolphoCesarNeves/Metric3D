@@ -169,3 +169,31 @@ test('renders full-circle arcs with I/J offsets and keeps the endpoint at the st
   assert.ok(Math.abs(last[2] - 10) < 1e-8);
   assert.ok(Math.abs(last[3]) < 1e-8);
 });
+
+
+test('accepts numbered G-code commands with trailing checksums', () => {
+  const parsed = parseGcodePreview([
+    'N1 G90*17',
+    'N2 M82*23',
+    'N3 G1 X0 Y0 Z0.2 F1200*91',
+    'N4 G1 X10 Y0 E1*42',
+    'N5 T1*7',
+    'N6 G1 X10 Y10 E2*19',
+  ].join('\\n'));
+  assert.equal(parsed.segmentCount, 2);
+  assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 10, maxY: 10 });
+  assert.equal(parsed.totalExtrusionMm, 2);
+  assert.deepEqual(parsed.toolUsage, { 0: 1, 1: 1 });
+});
+
+test('accepts numbered layer markers and G92 coordinate resets', () => {
+  const parsed = parseGcodePreview([
+    'N1 G90*17',
+    'N2 G1 X10 Y10 Z0.2*11',
+    ';LAYER_CHANGE',
+    'N3 G92 X0 Y0*23',
+    'N4 G1 X5 Y5*19',
+  ].join('\\n'));
+  assert.equal(parsed.segmentCount, 2);
+  assert.deepEqual(parsed.bounds, { minX: 0, minY: 0, maxX: 15, maxY: 15 });
+});
