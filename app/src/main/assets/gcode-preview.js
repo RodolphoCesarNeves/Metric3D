@@ -1,8 +1,8 @@
 const META_TIME = /(?:estimated printing time(?:\s*\([^)]*\))?|model printing time|print time)\s*[:=]\s*([^\r\n]+)/i;
-const META_GRAMS_TOTAL = /total\\s+filament[_ ]used\\s*\\[g\\]\\s*[:=]\\s*([0-9]+(?:\\.[0-9]+)?)/i;
-const META_GRAMS = /filament[_ ]used\\s*\\[g\\]\\s*[:=]\\s*([0-9]+(?:\\.[0-9]+)?(?:\\s*[,;]\\s*[0-9]+(?:\\.[0-9]+)?)*)/i;
-const META_MM_TOTAL = /total\\s+filament[_ ]used\\s*\\[mm\\]\\s*[:=]\\s*([0-9]+(?:\\.[0-9]+)?)/i;
-const META_MM = /filament[_ ]used\\s*\\[mm\\]\\s*[:=]\\s*([0-9]+(?:\\.[0-9]+)?(?:\\s*[,;]\\s*[0-9]+(?:\\.[0-9]+)?)*)/i;
+const META_GRAMS_TOTAL = /total\s+filament[_ ]used\s*\[g\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i;
+const META_GRAMS = /filament[_ ]used\s*\[g\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?(?:\s*[,;]\s*[0-9]+(?:\.[0-9]+)?)*)/i;
+const META_MM_TOTAL = /total\s+filament[_ ]used\s*\[mm\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)/i;
+const META_MM = /filament[_ ]used\s*\[mm\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?(?:\s*[,;]\s*[0-9]+(?:\.[0-9]+)?)*)/i;
 const META_LAYERS = /total\s+layer\s+number\s*[:=]\s*(\d+)/i;
 const MAX_DECLARED_LAYER_COUNT = 1_000_000;
 
