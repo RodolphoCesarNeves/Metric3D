@@ -196,3 +196,16 @@ test('estimativa soma cada malha individualmente e usa a densidade e preço sele
   assert.ok(source.includes('volumeMm3+=Math.abs(meshVolumeMm3)'), 'volume de cada malha não é somado');
   assert.ok(source.includes('calculateProjectEstimate(volumeMm3,density,price,costColorSwitch.checked)'), 'valores ativos do material/preço/chaveamento não são usados');
 });
+
+test('callbacks de conversão 3MF não quebram quando o status Wonder3D foi removido', () => {
+  assert.ok(html.includes("function getWonder3dStatusElement()"), 'helper de status tolerante a interface antiga ausente');
+  assert.ok(html.includes("document.getElementById('wonder3dStatus')||document.getElementById('modelInfo')"), 'fallback para o painel de modelo ausente');
+  assert.ok(html.includes("||{set textContent(value){}}"), 'fallback final sem elemento DOM ausente');
+  for (const callback of ['window.onLarge3mfUploadStarted','window.onLarge3mfUploadProgress','window.onLarge3mfJobQueued','window.onLarge3mfError']) {
+    const start=html.indexOf(callback);
+    assert.ok(start>=0, callback+' ausente');
+    const source=html.slice(start, start+1400);
+    assert.ok(source.includes('getWonder3dStatusElement()'), callback+' ainda depende do elemento removido');
+    assert.ok(!source.includes("document.getElementById('wonder3dStatus').textContent"), callback+' ainda grava diretamente em elemento nulo');
+  }
+});
