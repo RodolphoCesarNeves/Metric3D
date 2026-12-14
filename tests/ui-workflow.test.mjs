@@ -186,6 +186,14 @@ test('o G-code importado atualiza automaticamente tempo, filamento e custo do pr
   const source=html.slice(start,end);
   assert.ok(source.includes('window.__ad5xGcodeStats=gcodePreviewData'), 'estatísticas extraídas não são armazenadas');
   assert.ok(source.includes('estimateProjectCost()'), 'importação do G-code não atualiza o painel de custo');
+  assert.ok(source.includes("if(document.getElementById('gcodePreviewCanvas')&&document.getElementById('gcodeLayerRange'))renderGcodePreview()"), 'importação depende de uma prévia removida da interface');
+});
+
+test('alterar o modelo invalida estatísticas de G-code de outro projeto', () => {
+  const start=html.indexOf('function loadObject(');
+  const end=html.indexOf('async function compileScadToStl',start);
+  const source=html.slice(start,end);
+  assert.ok(source.includes('window.__ad5xGcodeStats=null;gcodePreviewData=null'), 'estatísticas antigas permanecem associadas a um novo modelo');
 });
 test('importação 3MF não usa variável slots fora do escopo do ramo aditivo', () => {
   const start=html.indexOf('function loadObject(');
