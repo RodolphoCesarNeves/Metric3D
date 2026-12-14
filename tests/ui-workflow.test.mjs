@@ -23,7 +23,7 @@ test('remove as interfaces antigas de criação 3D, montagem PDF e fatiamento', 
   }
 });
 
-test('nova sessão 3 oferece material, preço monetário, chaveamento e resultados', () => {
+test('sessão de custo oferece material, preço e importação de G-code', () => {
   for (const text of ['3. Custo e consumo estimado do projeto','costMaterial','costPrice','costTime','costFilament','costTotal']) {
     assert.ok(visibleMarkup.includes(text), 'controle ou cálculo ausente: ' + text);
   }
@@ -32,7 +32,7 @@ test('nova sessão 3 oferece material, preço monetário, chaveamento e resultad
   }
 });
 
-test('estimativa recalcula ao importar modelo e ao alterar material, preço ou chaveamento', () => {
+test('painel de custo atualiza ao importar G-code e alterar material ou preço', () => {
   for (const text of ['estimateProjectCost();requestAnimationFrame','costMaterial.addEventListener','costPrice.addEventListener','window.__ad5xGcodeStats','Resultado do G-code']) {
     assert.ok(html.includes(text), 'atualização ausente: ' + text);
   }
@@ -176,7 +176,7 @@ test('não usa volume geométrico nem fator fixo para inventar tempo e massa de 
   const start=html.indexOf('function estimateProjectCost');
   const end=html.indexOf('costPrice.addEventListener',start);
   const source=html.slice(start,end);
-  assert.ok(source.includes('Importe o G-code fatiado'), 'sem G-code deve solicitar dados do fatiador');
+  assert.ok(source.includes('importe o G-code fatiado'), 'sem G-code deve solicitar dados do fatiador');
   assert.ok(!source.includes('0.28'), 'fator geométrico fixo ainda é aplicado');
   assert.ok(!source.includes('TIME_CALIBRATION_FACTOR'), 'fator de tempo arbitrário ainda é aplicado');
 });
