@@ -38,10 +38,11 @@ test('painel de custo atualiza ao importar G-code e alterar material ou preço',
   }
 });
 
-test('estimativa rejeita densidade inválida e resultados fora do limite numérico', () => {
-  assert.ok(html.includes("!Number.isFinite(density)||density<=0"), 'validação de densidade ausente');
-  assert.ok(html.includes("!Number.isFinite(grams)||!Number.isFinite(cost)||!Number.isFinite(hours)"), 'proteção contra overflow ausente');
-  assert.ok(html.includes('O modelo excede os limites numéricos para estimativa.'), 'mensagem para estimativa inválida ausente');
+test('cálculo com G-code valida densidade e não retorna custo para parâmetros inválidos', () => {
+  const start=html.indexOf('function estimateProjectCost'),end=html.indexOf('costPrice.addEventListener',start);
+  const source=html.slice(start,end);
+  assert.ok(source.includes('!Number.isFinite(density)||density<=0'), 'validação de densidade ausente');
+  assert.ok(source.includes('Não foi possível calcular com os metadados do G-code'), 'falhas de cálculo não são tratadas');
 });
 
 test('parser de preço BRL interpreta separadores brasileiros e decimais', () => {
@@ -59,42 +60,14 @@ test('parser de preço BRL interpreta separadores brasileiros e decimais', () =>
   assert.equal(parse('R$ 55,90'), 55.9);
 });
 
-test('estimativa soma volumes absolutos por malha para evitar cancelamento entre peças', () => {
-  const start = html.indexOf('function estimateProjectCost');
-  const end = html.indexOf('costPrice.addEventListener', start);
-  assert.ok(start >= 0 && end > start, 'função de estimativa não encontrada');
-  const source = html.slice(start, end);
-  assert.ok(source.includes('let meshVolumeMm3=0'), 'volume individual por malha ausente');
-  assert.ok(source.includes('volumeMm3+=Math.abs(meshVolumeMm3)'), 'volume absoluto de cada malha não é acumulado');
-  assert.ok(!source.includes('volumeMm3=Math.abs(volumeMm3)'), 'normalização após somar malhas pode cancelar peças com orientação oposta');
-});
-
-test('estimativa calcula volume em coordenadas relativas para modelos deslocados', () => {
-  const start = html.indexOf('function estimateProjectCost');
-  const end = html.indexOf('costPrice.addEventListener', start);
-  assert.ok(start >= 0 && end > start, 'função de estimativa não encontrada');
-  const source = html.slice(start, end);
-  assert.ok(source.includes('origin=new THREE.Vector3()'), 'origem local para estabilizar coordenadas ausente');
-  assert.ok(source.includes('.applyMatrix4(mesh.matrixWorld).sub(origin)'), 'vértices não são transladados para coordenadas relativas');
-  assert.ok(source.includes('a.dot(cross.crossVectors(b,c))/6'), 'fórmula de volume tetraédrico ausente');
-});
-
-test('estimativa ignora malhas vazias ou sem triângulos antes de acessar índices', () => {
-  const start = html.indexOf('function estimateProjectCost');
-  const end = html.indexOf('costPrice.addEventListener', start);
-  assert.ok(start >= 0 && end > start, 'função de estimativa não encontrada');
-  const source = html.slice(start, end);
-  assert.ok(source.includes('if(count<3)continue;'), 'malhas sem triângulos não são ignoradas antes de ler o primeiro índice');
-});
-
-test('estimativa reutiliza vetor temporário para evitar alocação por triângulo', () => {
-  const start = html.indexOf('function estimateProjectCost');
-  const end = html.indexOf('costPrice.addEventListener', start);
-  assert.ok(start >= 0 && end > start, 'função de estimativa não encontrada');
-  const source = html.slice(start, end);
-  assert.ok(source.includes('cross=new THREE.Vector3()'), 'vetor temporário reutilizável ausente');
-  assert.ok(source.includes('cross.crossVectors(b,c)'), 'produto vetorial não reutiliza o vetor temporário');
-  assert.ok(!source.includes('b.clone().cross(c)'), 'alocação de vetor por triângulo ainda presente');
+test('não converte volume da malha em peso e tempo de impressão', () => {
+  const start=html.indexOf('function estimateProjectCost');
+  const end=html.indexOf('costPrice.addEventListener',start);
+  const source=html.slice(start,end);
+  assert.ok(source.includes('window.__ad5xGcodeStats'), 'estatísticas reais do fatiador ausentes');
+  assert.ok(!source.includes('volumeMm3'), 'volume geométrico ainda é usado como consumo');
+  assert.ok(!source.includes('0.28'), 'coeficiente arbitrário ainda é aplicado');
+  assert.ok(!source.includes('TIME_CALIBRATION_FACTOR'), 'calibração arbitrária de tempo ainda é aplicada');
 });
 
 test('restauração de configurações não falha quando campos antigos foram removidos da interface', () => {
