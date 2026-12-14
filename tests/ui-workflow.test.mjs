@@ -188,3 +188,11 @@ test('callbacks de conversão 3MF não quebram quando o status Wonder3D foi remo
     assert.ok(!source.includes("document.getElementById('wonder3dStatus').textContent"), callback+' ainda grava diretamente em elemento nulo');
   }
 });
+
+test('estimativa sem G-code usa calibração empírica da caixa de medicamentos e prioriza dados reais quando existem', () => {
+  assert.ok(html.includes("from './project-calibration.js'"), 'módulo de calibração não importado');
+  assert.ok(html.includes('function estimateModelMeshVolumeMm3()'), 'cálculo de volume real das malhas ausente');
+  assert.ok(html.includes('estimateFromMedboxCalibration({meshVolumeMm3:volumeMm3,densityGPerCm3:density,pricePerKg:price})'), 'calibração não usa volume geométrico, densidade e preço');
+  assert.ok(html.includes('const stats=window.__ad5xGcodeStats||null;'), 'prioridade dos metadados reais do G-code removida');
+  assert.ok(html.includes('Estimativa calibrada por volume geométrico'), 'interface não identifica claramente a calibração aproximada');
+});
