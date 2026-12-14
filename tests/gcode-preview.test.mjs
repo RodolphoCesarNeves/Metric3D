@@ -232,3 +232,30 @@ test('rejects duration metadata that overflows safe integer precision', () => {
   assert.equal(parseDurationSeconds('999999999999999999999999999'), null);
   assert.equal(formatDuration(Number.MAX_VALUE), 'Não informado pelo OrcaSlicer');
 });
+
+test('soma estatísticas de filamento por canal quando o G-code não traz total agregado', () => {
+  const parsed = parseGcodePreview([
+    '; estimated printing time (normal mode) = 10h 6m',
+    '; filament_used [g] = 88.0, 337.0',
+    '; filament_used [mm] = 35000, 132000',
+    'G90',
+    'G1 X10 Y10 Z0.2',
+  ].join('\n'));
+  assert.equal(parsed.printTimeSeconds, 36360);
+  assert.equal(parsed.filamentGrams, 425);
+  assert.equal(parsed.filamentMm, 167000);
+  assert.deepEqual(parsed.filamentGramsByTool, [88, 337]);
+  assert.deepEqual(parsed.filamentMmByTool, [35000, 132000]);
+});
+
+test('prioriza total agregado do fatiador em vez de somar novamente canais', () => {
+  const parsed = parseGcodePreview([
+    '; total filament used [g] = 425.0',
+    '; filament used [g] = 88.0, 337.0',
+    '; total filament used [mm] = 167000',
+    '; filament used [mm] = 35000, 132000',
+  ].join('\n'));
+  assert.equal(parsed.filamentGrams, 425);
+  assert.equal(parsed.filamentMm, 167000);
+  assert.deepEqual(parsed.filamentGramsByTool, [425]);
+});
