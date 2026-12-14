@@ -24,16 +24,16 @@ test('remove as interfaces antigas de criação 3D, montagem PDF e fatiamento', 
 });
 
 test('nova sessão 3 oferece material, preço monetário, chaveamento e resultados', () => {
-  for (const text of ['3. Custo e consumo estimado do projeto','costMaterial','costPrice','costColorSwitch','costTime','costFilament','costTotal']) {
+  for (const text of ['3. Custo e consumo estimado do projeto','costMaterial','costPrice','costTime','costFilament','costTotal']) {
     assert.ok(visibleMarkup.includes(text), 'controle ou cálculo ausente: ' + text);
   }
-  for (const text of ['parseBrlPrice','estimateProjectCost',"currency:'BRL'"]) {
+  for (const text of ['parseBrlPrice','estimateProjectCost','Importar G-code para cálculo real','Android.chooseGcode()']) {
     assert.ok(html.includes(text), 'lógica de cálculo ou formatação ausente: ' + text);
   }
 });
 
 test('estimativa recalcula ao importar modelo e ao alterar material, preço ou chaveamento', () => {
-  for (const text of ['estimateProjectCost();requestAnimationFrame','costMaterial.addEventListener','costColorSwitch.addEventListener','costPrice.addEventListener','volumeMm3','Estimativa geométrica aproximada']) {
+  for (const text of ['estimateProjectCost();requestAnimationFrame','costMaterial.addEventListener','costPrice.addEventListener','window.__ad5xGcodeStats','Resultado do G-code']) {
     assert.ok(html.includes(text), 'atualização ausente: ' + text);
   }
 });
@@ -149,14 +149,14 @@ test('listener do controle de camadas G-code é opcional quando a tela foi remov
   assert.ok(html.includes("document.getElementById('gcodeLayerRange')?.addEventListener('input',renderGcodePreview)"));
 });
 
-test('chaveamento de cores nunca reduz consumo, custo ou tempo estimados', () => {
-  const start = html.indexOf('function calculateProjectEstimate');
-  const end = html.indexOf('function estimateProjectCost', start);
-  const source = html.slice(start, end);
-  assert.ok(source.includes('colorSwitch?1.12:1'));
-  assert.ok(source.includes('grams=volumeMm3/1000*density*0.28*colorFactor'));
-  assert.ok(source.includes('cost=grams/1000*price'));
-  assert.ok(source.includes('hours=volumeMm3*0.28*colorFactor/36000*TIME_CALIBRATION_FACTOR'));
+test('cálculo de custo prioriza estatísticas reais do G-code e não aplica margem de purga duplicada', () => {
+  const start=html.indexOf('function estimateProjectCost');
+  const end=html.indexOf('costPrice.addEventListener',start);
+  const source=html.slice(start,end);
+  assert.ok(source.includes('window.__ad5xGcodeStats'), 'estatísticas do G-code não são usadas');
+  assert.ok(source.includes('estimateFilamentCost({filamentGrams:stats.filamentGrams'), 'massa real do fatiador não tem prioridade');
+  assert.ok(source.includes('wastePercent:0'), 'não deve somar margem arbitrária à purga já contabilizada');
+  assert.ok(source.includes('formatDuration(stats.printTimeSeconds)'), 'tempo real do G-code não é exibido');
 });
 test('exclusão, duplicação e manutenção da peça selecionada recalculam a estimativa', () => {
   for (const fn of ['window.deleteSelectedPart','window.duplicateSelectedPart','window.deleteAllButSelected']) {
@@ -172,31 +172,29 @@ test('alterações de escala atualizam novamente os indicadores do projeto', () 
   const start=html.indexOf('function refreshSize()'), end=html.indexOf('function updateObjectPicker',start);
   assert.ok(html.slice(start,end).includes('estimateProjectCost()'), 'refreshSize não dispara recálculo');
 });
-test('tempo estimado aplica fator de calibração explícito de três vezes', () => {
-  assert.ok(html.includes('const TIME_CALIBRATION_FACTOR=3'));
-});
-
-test('estimativa pura garante aumento de 12% ao ativar troca de cores e não altera o preço unitário', () => {
-  const start=html.indexOf('function calculateProjectEstimate');
-  const end=html.indexOf('function estimateProjectCost',start);
-  assert.ok(start>=0&&end>start,'função pura de cálculo não encontrada');
-  const calculate=vm.runInNewContext('('+html.slice(start,end).trim().replace(/;$/,'')+')');
-  const normal=calculate(100000,1.27,80,false),multi=calculate(100000,1.27,80,true);
-  assert.ok(multi.grams>normal.grams);
-  assert.ok(multi.cost>normal.cost);
-  assert.ok(multi.hours>normal.hours);
-  assert.ok(Math.abs(multi.grams/normal.grams-1.12)<1e-9);
-  assert.ok(Math.abs(multi.cost/normal.cost-1.12)<1e-9);
-  assert.ok(Math.abs(multi.hours/normal.hours-1.12)<1e-9);
-});
-test('estimativa soma cada malha individualmente e usa a densidade e preço selecionados', () => {
-  const start=html.indexOf('function estimateProjectCost'),end=html.indexOf('costPrice.addEventListener',start);
+test('não usa volume geométrico nem fator fixo para inventar tempo e massa de impressão', () => {
+  const start=html.indexOf('function estimateProjectCost');
+  const end=html.indexOf('costPrice.addEventListener',start);
   const source=html.slice(start,end);
-  assert.ok(source.includes('for(const mesh of meshes(root))'), 'cálculo não percorre todas as malhas da raiz do projeto');
-  assert.ok(source.includes('volumeMm3+=Math.abs(meshVolumeMm3)'), 'volume de cada malha não é somado');
-  assert.ok(source.includes('calculateProjectEstimate(volumeMm3,density,price,costColorSwitch.checked)'), 'valores ativos do material/preço/chaveamento não são usados');
+  assert.ok(source.includes('Importe o G-code fatiado'), 'sem G-code deve solicitar dados do fatiador');
+  assert.ok(!source.includes('0.28'), 'fator geométrico fixo ainda é aplicado');
+  assert.ok(!source.includes('TIME_CALIBRATION_FACTOR'), 'fator de tempo arbitrário ainda é aplicado');
 });
-
+test('o G-code importado atualiza automaticamente tempo, filamento e custo do projeto', () => {
+  const start=html.indexOf('window.loadGcodeFile=');
+  const end=html.indexOf('function renderGcodePreview',start);
+  const source=html.slice(start,end);
+  assert.ok(source.includes('window.__ad5xGcodeStats=gcodePreviewData'), 'estatísticas extraídas não são armazenadas');
+  assert.ok(source.includes('estimateProjectCost()'), 'importação do G-code não atualiza o painel de custo');
+});
+test('importação 3MF não usa variável slots fora do escopo do ramo aditivo', () => {
+  const start=html.indexOf('function loadObject(');
+  const end=html.indexOf('async function compileScadToStl',start);
+  const source=html.slice(start,end);
+  assert.ok(start>=0&&end>start,'função loadObject não encontrada');
+  assert.ok(source.includes("(root.userData?.foxModelSlots?.length||1)"), 'contagem de arquivos referencia variável local inexistente');
+  assert.ok(!source.includes("'+slots.length+'"), 'referência slots fora do escopo ainda presente');
+});
 test('callbacks de conversão 3MF não quebram quando o status Wonder3D foi removido', () => {
   assert.ok(html.includes("function getWonder3dStatusElement()"), 'helper de status tolerante a interface antiga ausente');
   assert.ok(html.includes("document.getElementById('wonder3dStatus')||document.getElementById('modelInfo')"), 'fallback para o painel de modelo ausente');
