@@ -215,7 +215,7 @@ function loadObject(obj,name,additive=false){
  }else{if(root)scene.remove(root);root=obj;root.name=name;scene.add(root);}
  root.updateMatrixWorld(true);let b=getBox(),size=b.getSize(new THREE.Vector3());if(!Number.isFinite(size.length())||size.length()===0)throw new Error('Malha vazia ou inválida. Verifique se o STL contém triângulos.');originalSize=size.clone();originalMaterials=new WeakMap();meshes(root).forEach(m=>originalMaterials.set(m,m.material?.clone?.()||m.material));updateObjectPicker();captureOriginalArrangement();refreshSize();estimateProjectCost();requestAnimationFrame(()=>{resizeViewer();frame()});
  if(!additive)document.getElementById('modelInfo').innerHTML=`<span class="ok">Carregado:</span> ${name}\nDisposição original preservada. Dimensões: ${size.x.toFixed(2)} × ${size.z.toFixed(2)} × ${size.y.toFixed(2)} mm (X × Y × Z)\nPeças/meshes: ${objectList.length}`;
- else document.getElementById('modelInfo').textContent+='\nProjeto com '+slots.length+' arquivos e '+objectList.length+' peças. Use “Abrir como novo projeto” para começar outra cena.';
+ else document.getElementById('modelInfo').textContent+='\nProjeto com '+(root.userData?.foxModelSlots?.length||1)+' arquivo(s) e '+objectList.length+' peças.';
 }
 async function compileScadToStl(scadText, sourceName, additive=false){
  const info=document.getElementById('modelInfo');
