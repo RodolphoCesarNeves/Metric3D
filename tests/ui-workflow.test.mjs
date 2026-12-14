@@ -60,14 +60,15 @@ test('parser de preço BRL interpreta separadores brasileiros e decimais', () =>
   assert.equal(parse('R$ 55,90'), 55.9);
 });
 
-test('não converte volume da malha em peso e tempo de impressão', () => {
+test('usa G-code real prioritariamente e calibração empírica de volume quando ainda não há G-code', () => {
   const start=html.indexOf('function estimateProjectCost');
   const end=html.indexOf('costPrice.addEventListener',start);
   const source=html.slice(start,end);
   assert.ok(source.includes('window.__ad5xGcodeStats'), 'estatísticas reais do fatiador ausentes');
-  assert.ok(!source.includes('volumeMm3'), 'volume geométrico ainda é usado como consumo');
-  assert.ok(!source.includes('0.28'), 'coeficiente arbitrário ainda é aplicado');
-  assert.ok(!source.includes('TIME_CALIBRATION_FACTOR'), 'calibração arbitrária de tempo ainda é aplicada');
+  assert.ok(source.includes('estimateModelMeshVolumeMm3()'), 'volume geométrico não alimenta a calibração de referência');
+  assert.ok(source.includes('estimateFromMedboxCalibration'), 'calibração empírica ausente');
+  assert.ok(!source.includes('0.28'), 'coeficiente antigo arbitrário ainda é aplicado');
+  assert.ok(!source.includes('TIME_CALIBRATION_FACTOR'), 'calibração antiga arbitrária ainda é aplicada');
 });
 
 test('restauração de configurações não falha quando campos antigos foram removidos da interface', () => {
