@@ -4,10 +4,12 @@ const META_MM = /(?:total\s+)?filament used\s*\[mm\]\s*[:=]\s*([0-9]+(?:\.[0-9]+
 const META_LAYERS = /total\s+layer\s+number\s*[:=]\s*(\d+)/i;
 const MAX_DECLARED_LAYER_COUNT = 1_000_000;
 
-function parseSafeMetadataNumber(match) {
+function parseSafeMetadataValues(match) {
   if (!match) return null;
-  const value = Number(match[1]);
-  return Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER ? value : null;
+  const values = match[1].split(/[,;]/).map(value => Number(value.trim()));
+  if (!values.length || values.some(value => !Number.isFinite(value) || value < 0 || value > Number.MAX_SAFE_INTEGER)) return null;
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return Number.isFinite(total) && total <= Number.MAX_SAFE_INTEGER ? { total, values } : null;
 }
 
 export function parseDurationSeconds(value) {
@@ -99,14 +101,16 @@ export function parseGcodePreview(text, maxSegments = 120000) {
   }
   const header = String(text).slice(0, 250000);
   const timeMatch = header.match(META_TIME);
-  const gramsMatch = header.match(META_GRAMS);
-  const mmMatch = header.match(META_MM);
+  const gramsMatch = header.match(META_GRAMS_TOTAL) || header.match(META_GRAMS);
+  const mmMatch = header.match(META_MM_TOTAL) || header.match(META_MM);
   const layersMatch = header.match(META_LAYERS);
   const parsedLayerCount = layersMatch ? Number(layersMatch[1]) : 0;
   // Limite defensivo contra metadados corrompidos que inflariam a UI.
   const declaredLayerCount = Number.isSafeInteger(parsedLayerCount) && parsedLayerCount >= 0 && parsedLayerCount <= MAX_DECLARED_LAYER_COUNT ? parsedLayerCount : 0;
-  const filamentGrams = parseSafeMetadataNumber(gramsMatch);
-  const filamentMm = parseSafeMetadataNumber(mmMatch);
+  const gramsValues = parseSafeMetadataValues(gramsMatch);
+  const mmValues = parseSafeMetadataValues(mmMatch);
+  const filamentGrams = gramsValues?.total ?? null;
+  const filamentMm = mmValues?.total ?? null;
   const layers = [[]];
   let x = 0, y = 0, z = 0, e = 0, tool = 0, absoluteXY = true, absoluteE = true, unit = 1;
   let offsetX = 0, offsetY = 0, offsetZ = 0;
@@ -204,6 +208,8 @@ export function parseGcodePreview(text, maxSegments = 120000) {
     printTimeSeconds: timeMatch ? parseDurationSeconds(timeMatch[1]) : null,
     filamentGrams,
     filamentMm,
+    filamentGramsByTool: gramsValues?.values ?? null,
+    filamentMmByTool: mmValues?.values ?? null,
     truncated, toolUsage, totalExtrusionMm,
   };
 }
