@@ -177,6 +177,17 @@ export function parseBambu3MF(arrayBuffer) {
     count++;
   }
   if (!count || !result.children.length) throw new Error('O 3MF não contém itens imprimíveis na montagem.');
-  result.userData.threeMF = { buildItems: count, uniqueGeometries: geometryCache.size, source: 'Bambu/Production extension' };
+  // Bambu/Orca podem gravar peças em coordenadas globais de um layout multi-placa
+  // (centenas ou milhares de milímetros da origem). Rebaseia o conjunto sem escalar
+  // nem alterar distâncias relativas: X/Y ficam centrados e Z começa em zero.
+  result.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(result);
+  if (!bounds.isEmpty()) {
+    const center = bounds.getCenter(new THREE.Vector3());
+    const offset = new THREE.Vector3(-center.x, -center.y, -bounds.min.z);
+    result.position.add(offset);
+    result.updateMatrixWorld(true);
+  }
+  result.userData.threeMF = { buildItems: count, uniqueGeometries: geometryCache.size, source: 'Bambu/Production extension', rebased: true };
   return result;
 }
